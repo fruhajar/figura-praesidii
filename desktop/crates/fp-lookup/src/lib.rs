@@ -6,8 +6,10 @@
 //! `verified` flag, so an unchecked guess cannot pass itself off as a clean result.
 
 pub mod catalog;
+pub mod extract;
 pub mod fetch;
 pub mod html;
+pub mod json;
 pub mod query;
 pub mod scan;
 pub mod xml;

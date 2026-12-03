@@ -14,6 +14,7 @@ use fp_core::{Attribute, Controller, Record, Source, SourceKind};
 use serde::{Deserialize, Serialize};
 
 use crate::html;
+use crate::json;
 use crate::query::{Query, encode};
 use crate::xml;
 
@@ -109,8 +110,10 @@ pub enum ExtractKind {
     /// Flattened HTML, matched on label text.
     #[default]
     Labels,
-    /// Streamed XML, matched on element names.
+    /// Streamed XML from a downloaded dump, matched on element names.
     Xml,
+    /// A JSON API response, matched on dotted paths.
+    Json,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -179,32 +182,59 @@ impl SourceEntry {
         }
     }
 
-    /// `None` when this source cannot answer the query, which is not an error.
-    pub fn url_for(&self, q: &Query) -> Option<String> {
-        let spec = self.query.as_ref()?;
+    /// Every URL this source should be asked for one query. Empty when it cannot
+    /// answer, which is not an error.
+    ///
+    /// `{ico}` expands to one URL per IČO the user asserted, since a registration
+    /// number belongs to the person rather than to one of their names.
+    pub fn urls_for(&self, q: &Query) -> Vec<String> {
+        let Some(spec) = self.query.as_ref() else {
+            return Vec::new();
+        };
         if spec.requires_locality && q.locality.is_none() {
-            return None;
+            return Vec::new();
         }
-        let mut url = spec.url.clone();
-        // A missing name leaves nothing to search for; a missing locality or year just
-        // widens the query, so those placeholders collapse to nothing.
-        for (key, value, essential) in [
-            ("{name}", Some(q.full_name.clone()), true),
-            ("{surname}", q.surname.clone(), true),
-            ("{given}", q.given.clone(), true),
-            ("{locality}", q.locality.clone(), false),
-            ("{year}", q.birth_year.map(|y| y.to_string()), false),
-        ] {
-            if !url.contains(key) {
-                continue;
+
+        let templates = if spec.url.contains("{ico}") {
+            if q.icos.is_empty() {
+                return Vec::new();
             }
-            match value {
-                Some(value) => url = url.replace(key, &encode(&value)),
-                None if essential => return None,
-                None => url = url.replace(key, ""),
+            q.icos
+                .iter()
+                .map(|ico| spec.url.replace("{ico}", ico))
+                .collect()
+        } else {
+            vec![spec.url.clone()]
+        };
+
+        let mut out = Vec::new();
+        'template: for mut url in templates {
+            // A missing name leaves nothing to search for; a missing locality or year
+            // just widens the query, so those placeholders collapse to nothing.
+            for (key, value, essential) in [
+                ("{name}", Some(q.full_name.clone()), true),
+                ("{surname}", q.surname.clone(), true),
+                ("{given}", q.given.clone(), true),
+                ("{locality}", q.locality.clone(), false),
+                ("{year}", q.birth_year.map(|y| y.to_string()), false),
+            ] {
+                if !url.contains(key) {
+                    continue;
+                }
+                match value {
+                    Some(value) => url = url.replace(key, &encode(&value)),
+                    None if essential => continue 'template,
+                    None => url = url.replace(key, ""),
+                }
             }
+            out.push(url);
         }
-        Some(url)
+        out
+    }
+
+    /// The first URL only, for callers that probe a source once.
+    pub fn url_for(&self, q: &Query) -> Option<String> {
+        self.urls_for(q).into_iter().next()
     }
 
     /// Records from one fetched page. Chunks without a name are dropped: a page of
@@ -248,6 +278,32 @@ impl SourceEntry {
             });
         }
         out
+    }
+
+    /// Records from one JSON response.
+    pub fn json_records(
+        &self,
+        body: &str,
+        locator: &str,
+        observed: &str,
+    ) -> Result<Vec<Record>, String> {
+        let plan = json::JsonPlan {
+            record_path: self.extract.record_element.as_deref(),
+            record_fields: &self.extract.fields,
+            document_fields: &self.extract.page_fields,
+            locator_template: self.extract.locator_template.as_deref(),
+        };
+        Ok(json::extract(body, &plan)?
+            .into_iter()
+            .enumerate()
+            .map(|(i, hit)| Record {
+                id: format!("{}-{}", self.id, i + 1),
+                source: self.id.clone(),
+                locator: hit.locator.or_else(|| Some(locator.to_string())),
+                observed: Some(observed.to_string()),
+                attrs: hit.attrs,
+            })
+            .collect())
     }
 
     pub fn min_interval_ms(&self) -> u64 {
@@ -355,6 +411,28 @@ mod tests {
     }
 
     #[test]
+    fn an_ico_template_expands_once_per_asserted_number() {
+        let c = Catalog::builtin();
+        let entry = c.get("ares.gov.cz").unwrap();
+        let mut q = Query {
+            full_name: "Jana Dvořáková".into(),
+            surname: Some("dvorakova".into()),
+            given: Some("jana".into()),
+            locality: None,
+            birth_year: None,
+            icos: vec!["12345679".into(), "00000019".into()],
+        };
+        let urls = entry.urls_for(&q);
+        assert_eq!(urls.len(), 2);
+        assert!(urls[0].ends_with("/12345679"), "{urls:?}");
+
+        // No IČO asserted means the source has nothing to answer, not an empty query
+        // that would return someone else.
+        q.icos.clear();
+        assert!(entry.urls_for(&q).is_empty());
+    }
+
+    #[test]
     fn a_template_needing_a_missing_field_yields_no_url() {
         let c = Catalog::builtin();
         let entry = c.get("or.justice.cz").unwrap();
@@ -364,6 +442,7 @@ mod tests {
             given: Some("jana".into()),
             locality: None,
             birth_year: None,
+            icos: vec!["12345679".into()],
         };
         assert!(entry.url_for(&q).is_some());
         let locality_only = c

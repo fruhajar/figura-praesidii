@@ -49,6 +49,41 @@
       }
     },
     {
+      "id": "ares.test",
+      "title": "ARES ekonomické subjekty (demo stand-in)",
+      "kind": "public_register",
+      "verified": true,
+      "query": {
+        "url": "https://ares.test/ekonomicke-subjekty/{ico}"
+      },
+      "extract": {
+        "kind": "json",
+        "locator_template": "https://ares.test/ekonomicke-subjekty?ico={ico}",
+        "fields": [
+          {
+            "kind": "name",
+            "template": "{obchodniJmeno}"
+          },
+          {
+            "kind": "address",
+            "template": "{sidlo.nazevUlice} {sidlo.cisloDomovni}/{sidlo.cisloOrientacni}, {sidlo.nazevObce}, {sidlo.psc}"
+          },
+          {
+            "kind": "ico",
+            "template": "{ico}"
+          },
+          {
+            "kind": "právní forma",
+            "template": "{pravniForma}"
+          }
+        ]
+      },
+      "controller": {
+        "name": "Ministerstvo financí ČR",
+        "email": "podatelna@mfcr.cz"
+      }
+    },
+    {
       "id": "register.test",
       "title": "Obchodní rejstřík (demo stand-in)",
       "kind": "public_register",

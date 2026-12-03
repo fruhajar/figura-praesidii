@@ -47,6 +47,78 @@
       }
     },
     {
+      "id": "ares.gov.cz",
+      "title": "ARES, ekonomické subjekty (Ministerstvo financí ČR)",
+      "kind": "public_register",
+      "verified": false,
+      "notes": "Documented REST service over the business register, RŽP, RES and ROS. Looked up by your own IČO, which needs no guessing and no name search: for a sole trader the entity is the person, so the entity name is your name and the registered address is usually your home. Add your IČO to the identity file to enable it. Response paths below are unverified.",
+      "query": {
+        "url": "https://ares.gov.cz/ekonomicke-subjekty-v-be/rest/ekonomicke-subjekty/{ico}",
+        "min_interval_ms": 1000
+      },
+      "extract": {
+        "kind": "json",
+        "locator_template": "https://ares.gov.cz/ekonomicke-subjekty?ico={ico}",
+        "fields": [
+          {
+            "kind": "name",
+            "template": "{obchodniJmeno}"
+          },
+          {
+            "kind": "address",
+            "template": "{sidlo.nazevUlice} {sidlo.cisloDomovni}/{sidlo.cisloOrientacni}, {sidlo.nazevObce}, {sidlo.psc}"
+          },
+          {
+            "kind": "ico",
+            "template": "{ico}"
+          },
+          {
+            "kind": "právní forma",
+            "template": "{pravniForma}"
+          },
+          {
+            "kind": "datum vzniku",
+            "template": "{datumVzniku}"
+          }
+        ]
+      },
+      "controller": {
+        "name": "Ministerstvo financí ČR",
+        "email": "podatelna@mfcr.cz",
+        "postal": "Letenská 15, 118 10 Praha 1"
+      }
+    },
+    {
+      "id": "ares.gov.cz-search",
+      "title": "ARES, hledání podle jména (neověřeno)",
+      "kind": "public_register",
+      "verified": false,
+      "enabled": false,
+      "notes": "Searching ARES by name needs POST /ekonomicke-subjekty/vyhledat with a filter body, and the filter's field names could not be checked from here. The fetcher is also GET-only. Left disabled rather than shipped as a guess that would quietly 400: see open question 2 in docs/roadmap.md. Until then, look yourself up by IČO, or use the justice.cz dumps for officer records.",
+      "query": {
+        "url": "https://ares.gov.cz/ekonomicke-subjekty-v-be/rest/ekonomicke-subjekty/vyhledat"
+      },
+      "extract": {
+        "kind": "json",
+        "record_element": "ekonomickeSubjekty",
+        "locator_template": "https://ares.gov.cz/ekonomicke-subjekty?ico={ico}",
+        "fields": [
+          {
+            "kind": "name",
+            "template": "{obchodniJmeno}"
+          },
+          {
+            "kind": "address",
+            "template": "{sidlo.nazevUlice} {sidlo.cisloDomovni}/{sidlo.cisloOrientacni}, {sidlo.nazevObce}, {sidlo.psc}"
+          },
+          {
+            "kind": "ico",
+            "template": "{ico}"
+          }
+        ]
+      }
+    },
+    {
       "id": "or.justice.cz",
       "title": "Obchodní rejstřík (Ministerstvo spravedlnosti ČR)",
       "kind": "public_register",
@@ -118,7 +190,7 @@
       "title": "Registr živnostenského podnikání",
       "kind": "public_register",
       "verified": false,
-      "notes": "Sole traders' place of business, which for most is the home address. The live interface is session-based; the template here is a starting point, not a working query.",
+      "notes": "Superseded by ares.gov.cz, which serves the same trade-register data over a documented REST interface instead of a session-based web form. Kept disabled for reference.",
       "query": {
         "url": "https://www.rzp.cz/cgi-bin/aps_cacheWEB.sh?VSS_SERV=ZVWSBJFND&Action=Search&PODLE=2&JMENO={given}&PRIJMENI={surname}&OBEC={locality}",
         "requires_locality": true,
@@ -162,7 +234,8 @@
         "name": "Ministerstvo průmyslu a obchodu ČR",
         "email": "posta@mpo.cz",
         "postal": "Na Františku 32, 110 15 Praha 1"
-      }
+      },
+      "enabled": false
     },
     {
       "id": "isir.justice.cz",

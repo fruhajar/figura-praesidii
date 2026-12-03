@@ -55,12 +55,18 @@ not a stable position if it depends on labour.
 
 ### E1. Registers via official open data
 
-**Partly done.** The dump half is built: `extract.kind: "xml"` streams a downloaded
-dump, blocks on the surname before keeping anything, renders the locator from the
-subject's IČO, and reports its caps. `dataor.justice.cz` is in the catalog and the
-or.justice.cz scrape is disabled behind it. Still to do: the ARES REST service, which is
-what covers sole traders where no dump exists, and verifying the element names against a
-real file.
+**Done, except for name search.** `extract.kind: "xml"` streams a downloaded dump,
+blocks on the surname before keeping anything, renders the locator from the subject's
+IČO, and reports its caps. `extract.kind: "json"` covers ARES, looked up by the user's
+own IČO, which is how sole traders are reached where no dump exists.
+`dataor.justice.cz` and `ares.gov.cz` are in the catalog; the or.justice.cz and rzp.cz
+scrapes are disabled behind them.
+
+What is left needs a networked machine. ARES search by *name* is `POST
+/ekonomicke-subjekty/vyhledat` with a filter body whose field names could not be checked
+from here, and the fetcher is GET-only, so the entry ships disabled rather than as a
+guess that would quietly return 400 (open question 2). The XML element names and the
+JSON paths are both still unverified (open question 3).
 
 Replace the or.justice.cz scrape with the `dataor.justice.cz` dumps, and the
 session-based RŽP form with the ARES REST service. The registration court in the dump

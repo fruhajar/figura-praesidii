@@ -1,12 +1,13 @@
 //! The pipeline: query each source in the user's locality, extract records, decide
 //! which ones are the user's, and attach the route for getting each removed.
 
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
 use fp_core::{Identity, Protection, Record, Source, name::surname_root, protection_for};
 use fp_correlate::{Linkage, Verdict, link};
 
-use crate::catalog::{Catalog, SourceEntry};
+use crate::catalog::{Catalog, ExtractKind, SourceEntry};
 use crate::fetch::{FetchError, Fetcher};
 use crate::query::Query;
 use crate::xml;
@@ -69,13 +70,22 @@ pub fn scan(
             read_dumps(entry, opts.dumps, observed, id, &mut report);
             continue;
         }
-        for query in &queries {
-            let Some(url) = entry.url_for(query) else {
-                report
-                    .skipped
-                    .push(format!("{}: needs a locality, none given", entry.id));
-                continue;
-            };
+        // One URL per source, however many names produced it: an IČO lookup is the
+        // same request for every name the user asserted.
+        let mut seen = HashSet::new();
+        let urls: Vec<String> = queries
+            .iter()
+            .flat_map(|query| entry.urls_for(query))
+            .filter(|url| seen.insert(url.clone()))
+            .collect();
+
+        if urls.is_empty() {
+            report
+                .skipped
+                .push(format!("{}: nothing to ask it for this identity", entry.id));
+            continue;
+        }
+        for url in urls {
             match fetcher.get(&url, entry.min_interval_ms()) {
                 Ok(body) => collect(entry, &body, &url, observed, id, &mut report),
                 Err(FetchError::Budget) => {
@@ -158,7 +168,25 @@ fn collect(
     id: &Identity,
     report: &mut Report,
 ) {
-    for record in entry.records(body, url, observed) {
+    let records = match entry.extract.kind {
+        ExtractKind::Labels => entry.records(body, url, observed),
+        ExtractKind::Json => match entry.json_records(body, url, observed) {
+            Ok(records) => records,
+            Err(e) => {
+                report.errors.push((entry.id.clone(), e));
+                return;
+            }
+        },
+        // A dump is read from disk, so a fetched body cannot be one.
+        ExtractKind::Xml => {
+            report.errors.push((
+                entry.id.clone(),
+                "xml extraction expects a downloaded dump, not a fetched page".into(),
+            ));
+            return;
+        }
+    };
+    for record in records {
         judge(entry, record, id, report);
     }
 }
