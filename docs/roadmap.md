@@ -132,6 +132,12 @@ Lands on `fp-lookup`'s fetch path plus E4's store. Effort: small once E4 exists.
 
 ### E4. The encrypted findings store
 
+**First slice done.** `fp-store` holds runs in an age document under a passphrase, with
+`fp scan --store`, `fp store` and `fp forget`. Excluded records stay counts. What is left
+is the statement shape with provenance per value, which this slice simplified to plain
+records; requests and deadlines, which belong to E5; and a passphrase prompt, since a
+passphrase file is only as safe as the file.
+
 The largest hole, and the comparators disagree usefully. SpiderFoot's per-scan SQLite
 gives the run-as-diffable-unit. Aleph's statement tuples give provenance per value and
 multi-valued properties. Take both: one local store, encrypted at rest under a

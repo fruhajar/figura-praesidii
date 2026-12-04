@@ -13,6 +13,10 @@ Pending merge to `main`.
 
 ### Added
 
+- **An encrypted findings store.** `fp scan --store <file> --passphrase-file <file>`
+  keeps a run in an [age](https://age-encryption.org) document; `fp store` lists runs and
+  `fp forget` drops one, all, or anything before a date. Records ruled out as somebody
+  else stay counts. Nothing expires on its own.
 - Versioning itself: `CHANGELOG.md`, [docs/releasing.md](docs/releasing.md), and
   `fp --version`, with the scan report's header carrying the version because a report is
   evidence and should say what produced it.

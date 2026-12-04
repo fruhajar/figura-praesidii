@@ -36,6 +36,10 @@ Options
   --budget <n>        maximum requests per run (default 20)
   --out <file>        also write the report to a file. Off by default: the report is a
                       dossier on you, so saving it is your decision, not ours.
+  --store <file>      keep this run in an encrypted store (age, passphrase)
+  --passphrase-file <file>
+                      first line is the store's passphrase. Not an argument and not an
+                      environment variable, so it stays out of the process table
   --out-dir <dir>     requests only: write one letter per file into this directory
   --include-possible  requests only: also draft letters for records that could still
                       be a namesake's. Read the evidence before sending any of them.
@@ -61,6 +65,8 @@ fn main() -> ExitCode {
     let result = match command.as_str() {
         "scan" => cmd_scan(&args),
         "requests" => cmd_requests(&args),
+        "store" => cmd_store(&args),
+        "forget" => cmd_forget(&args),
         "sources" => cmd_sources(&args),
         "verify-sources" => cmd_verify(&args),
         "help" | "--help" | "-h" => {
@@ -211,7 +217,59 @@ fn cmd_scan(args: &Args) -> Result<(), String> {
         std::fs::write(out, &text).map_err(|e| format!("{out}: {e}"))?;
         eprintln!("fp: written to {out}. Keep it out of any synced folder.");
     }
+
+    if args.get("store").is_some() {
+        let mut store = open_store(args)?;
+        store.append(stored_run(&report, args.get("locality"), &today));
+        store.save().map_err(|e| e.to_string())?;
+        eprintln!(
+            "fp: this run kept in {}. Encrypted, and only as safe as your passphrase.",
+            store.path().display()
+        );
+    }
     Ok(())
+}
+
+/// Maps a report into the stored shape. The store holds plain records on purpose, so its
+/// format does not churn every time the correlator does, and it carries what the sources
+/// published rather than what the user asserted about themselves.
+fn stored_run(report: &fp_lookup::Report, locality: Option<&str>, today: &str) -> fp_store::Run {
+    let findings = report
+        .findings
+        .iter()
+        .map(|f| fp_store::Finding {
+            source_id: f.source.id.clone(),
+            source_title: f.source.title.clone(),
+            source_kind: f.source.kind.label().to_string(),
+            record_id: f.record.id.clone(),
+            locator: f.record.locator.clone(),
+            verdict: f.linkage.verdict.label().to_string(),
+            bits: f.linkage.bits,
+            remedy: f.protection.remedy.label().to_string(),
+            evidence_sha256: f.evidence.as_ref().map(|e| e.sha256.clone()),
+            published: f
+                .record
+                .attrs
+                .iter()
+                .map(|a| fp_store::Published {
+                    kind: a.kind().to_string(),
+                    value: a.raw().to_string(),
+                })
+                .collect(),
+        })
+        .collect();
+
+    fp_store::Run {
+        // The date plus a counter is enough to name a run uniquely in one store, and it
+        // reads better in `fp forget --run` than a random identifier.
+        id: format!("{today}-{}", report.findings.len() + report.excluded + 1),
+        observed: today.to_string(),
+        locality: locality.map(str::to_string),
+        tool_version: env!("CARGO_PKG_VERSION").to_string(),
+        findings,
+        ruled_out: report.excluded,
+        dismissed: report.dismissed,
+    }
 }
 
 /// Drafts a letter per finding. Deliberately a separate command rather than part of
@@ -267,6 +325,78 @@ fn cmd_requests(args: &Args) -> Result<(), String> {
             requests.len()
         );
     }
+    Ok(())
+}
+
+/// Opens the store named by --store, or says what is missing. Both flags are required
+/// together: a store with no passphrase and a passphrase with no store are both
+/// mistakes worth naming.
+fn open_store(args: &Args) -> Result<fp_store::Store, String> {
+    let path = args.get("store").ok_or("this needs --store <file>")?;
+    let pass_file = args
+        .get("passphrase-file")
+        .ok_or("this needs --passphrase-file <file>")?;
+    let passphrase =
+        fp_store::passphrase_from_file(Path::new(pass_file)).map_err(|e| e.to_string())?;
+    fp_store::Store::open(Path::new(path), &passphrase).map_err(|e| e.to_string())
+}
+
+/// What previous runs found. The store is the only place this tool keeps anything, and
+/// it prints a summary rather than the whole dossier: the report is for reading, the
+/// store is for comparing.
+fn cmd_store(args: &Args) -> Result<(), String> {
+    let store = open_store(args)?;
+    if store.runs().is_empty() {
+        println!("{}: no runs kept", store.path().display());
+        return Ok(());
+    }
+    for run in store.runs() {
+        println!(
+            "run {} on {} ({}), fp {}: {} finding(s), {} ruled out, {} dismissed",
+            run.id,
+            run.observed,
+            run.locality.as_deref().unwrap_or("whole country"),
+            if run.tool_version.is_empty() {
+                "?"
+            } else {
+                &run.tool_version
+            },
+            run.findings.len(),
+            run.ruled_out,
+            run.dismissed
+        );
+        for f in &run.findings {
+            println!(
+                "  {:<24} {:<14} {:>5.0} bits  {}{}",
+                f.source_id,
+                f.verdict,
+                f.bits,
+                f.remedy,
+                f.evidence_sha256
+                    .as_deref()
+                    .map(|h| format!("  sha256 {}", &h[..12.min(h.len())]))
+                    .unwrap_or_default()
+            );
+        }
+    }
+    Ok(())
+}
+
+/// Forgetting is explicit, never a sweep on open: deleting someone's own evidence
+/// silently would be invisible exactly when it mattered.
+fn cmd_forget(args: &Args) -> Result<(), String> {
+    let mut store = open_store(args)?;
+    let dropped = if args.has("all") {
+        store.forget_all()
+    } else if let Some(id) = args.get("run") {
+        store.forget_run(id)
+    } else if let Some(date) = args.get("before") {
+        store.forget_before(date)
+    } else {
+        return Err("say what to forget: --all, --run <id> or --before <YYYY-MM-DD>".into());
+    };
+    store.save().map_err(|e| e.to_string())?;
+    println!("{}: {dropped} run(s) forgotten", store.path().display());
     Ok(())
 }
 
