@@ -3,7 +3,7 @@
 mod report;
 
 use std::collections::{HashMap, HashSet};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -27,6 +27,7 @@ Options
   --cache <dir>       store and reuse fetched pages here
   --dump <file>       a register open-data file to read (see `fp sources`)
   --dumps <dir>       read every .xml in this directory as a register dump
+  --mirrors <dir>     load mirror registry entries from this directory (see mirrors/)
   --offline           serve only from the cache, send nothing
   --budget <n>        maximum requests per run (default 20)
   --out <file>        also write the report to a file. Off by default: the report is a
@@ -108,11 +109,19 @@ impl Args {
         self.switches.contains(key)
     }
 
+    /// The catalog, with any mirror registry merged in. Mirrors arrive this way rather
+    /// than per command so every command sees the same sources.
     fn catalog(&self) -> Result<Catalog, String> {
-        match self.get("catalog") {
-            Some(path) => Catalog::load(&PathBuf::from(path)).map_err(|e| format!("{path}: {e}")),
-            None => Ok(Catalog::builtin()),
+        let mut catalog = match self.get("catalog") {
+            Some(path) => {
+                Catalog::load(&PathBuf::from(path)).map_err(|e| format!("{path}: {e}"))?
+            }
+            None => Catalog::builtin(),
+        };
+        if let Some(dir) = self.get("mirrors") {
+            fp_lookup::mirrors::merge_into(&mut catalog, Path::new(dir))?;
         }
+        Ok(catalog)
     }
 }
 

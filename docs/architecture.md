@@ -104,6 +104,24 @@ parsing it, because the Czech registers' label text outlives their markup. Page-
 extract is about) are read separately from per-person fields, so one officer's company
 cannot leak onto the next officer's record.
 
+### The mirror registry
+
+`mirrors/` holds one JSON file per commercial mirror, and `fp-lookup`'s loader merges a
+directory of them into a `Catalog` as `commercial_mirror` sources. An entry is a catalog
+source entry wrapped in registry metadata, so a mirror is read by the same label
+extractor as any other scraped page and needs no Rust change to add.
+
+Two things the loader decides rather than the file: the kind is always
+`commercial_mirror`, because a registry file must not be able to claim a legal route it
+is not entitled to, and the id is always the host, so one host is one controller. A
+clash with a catalog id is an error naming both rather than a silent overwrite, which
+would change which route a finding gets.
+
+Nothing real ships in the registry, and a test enforces it: every shipped entry's host
+must be a reserved `.example`, `.test` or `.invalid` name. An entry's `opt_out_url` is
+folded into its notes, so it shows up in `fp sources`; getting it into a scan finding
+would need a field on `fp_core::Source`, which is a separate change.
+
 Politeness is built in on the fetching path: GET only, one locality at a time, a
 per-host minimum interval, a per-run request budget, an on-disk cache, and a user agent
 that says plainly it is one person looking themselves up. The open-data path sidesteps

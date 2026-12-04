@@ -83,6 +83,22 @@ can produce.
 Scraping is still how the commercial mirrors are read, because none of them publish open
 data.
 
+### Mirrors are a registry you keep yourself
+
+A mirror is a commercial site that republishes a register and ranks on people's names.
+The register's own entry cannot be erased; a mirror's can, which makes the mirrors the
+targets that matter. One mirror is one JSON file, so adding one is adding a file:
+
+```sh
+fp scan --identity me.json --mirrors ~/figprae/mirrors
+```
+
+[mirrors/](mirrors/) documents the format and ships a template and nothing else. An
+entry names a company and asserts that it republishes register data for its own
+commercial ends, which is a legal claim about that company, and the person making it
+should be the person sending the letter. Search your own name, see which sites rank
+above the register, and write an entry for each.
+
 Then draft the letters for what it found:
 
 ```sh

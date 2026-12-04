@@ -83,6 +83,14 @@ easier rather than harder.
 
 ### E2. The mirror registry, published as CC0 open data
 
+**Done, except publishing.** `mirrors/` is the registry, `fp-lookup::mirrors` loads a
+directory of entries into the catalog, and `fp scan --mirrors <dir>` uses them. The
+shipped registry is a template only, enforced by a test on the host suffix. Two things
+remain: the CC0 dedication itself, which is a licensing decision and belongs in
+`LICENSE`; and surfacing `opt_out_url` in a scan finding rather than only in
+`fp sources`, which needs a field on `fp_core::Source`. Importing controller contacts
+from datenanfragen's CC0 database is still untouched and still needs a network.
+
 Already proposed in [online.md](online.md). datenanfragen/data proves the shape works,
 and its CC0 licence means its controller contacts can be imported rather than retyped.
 
