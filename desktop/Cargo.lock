@@ -89,7 +89,7 @@ dependencies = [
 
 [[package]]
 name = "fp-cli"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "fp-core",
  "fp-correlate",
@@ -101,7 +101,7 @@ dependencies = [
 
 [[package]]
 name = "fp-core"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -109,7 +109,7 @@ dependencies = [
 
 [[package]]
 name = "fp-correlate"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "fp-core",
  "serde",
@@ -118,7 +118,7 @@ dependencies = [
 
 [[package]]
 name = "fp-lookup"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "fp-core",
  "fp-correlate",
@@ -131,7 +131,7 @@ dependencies = [
 
 [[package]]
 name = "fp-request"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "fp-core",
  "fp-correlate",
