@@ -18,5 +18,6 @@ fp-core = { workspace = true }
 fp-correlate = { workspace = true }
 fp-lookup = { path = "../fp-lookup", default-features = false }
 fp-request = { workspace = true }
+fp-store = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }

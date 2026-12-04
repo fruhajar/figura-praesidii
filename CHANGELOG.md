@@ -7,7 +7,25 @@ The project stays on 0.x while no source in the catalog has been checked against
 site, because the shape of a finding could still change entirely once someone reads a
 real page.
 
+## [0.3.0] 2026-12-04
+
+Pending merge to `main`.
+
+### Added
+
+- **An encrypted findings store.** `fp scan --store <file> --passphrase-file <file>`
+  keeps a run in an [age](https://age-encryption.org) document; `fp store` lists runs and
+  `fp forget` drops one, all, or anything before a date. Records ruled out as somebody
+  else stay counts. Nothing expires on its own.
+- Versioning itself: `CHANGELOG.md`, [docs/releasing.md](docs/releasing.md), and
+  `fp --version`, with the scan report's header carrying the version because a report is
+  evidence and should say what produced it.
+
 ## [0.2.0] 2026-12-04
+
+Merged before the versioning policy existed, so its manifest still said 0.1.0. Recorded
+here as 0.2.0 because that is what it was: the first batch of capability after the
+initial commit.
 
 ### Added
 
@@ -26,8 +44,6 @@ real page.
   hash it rests on. Nothing is sent to a third-party archive.
 - CI on pull requests into `main` or on demand: format, clippy, tests and the offline
   demo.
-- `fp --version`, and the version in the scan report's header, because a report is
-  evidence and should say what produced it.
 
 ### Changed
 

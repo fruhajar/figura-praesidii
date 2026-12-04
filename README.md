@@ -150,6 +150,27 @@ Nothing is sent to a third-party archive, not even to timestamp it. The address 
 about you is itself an identifier, and handing it to the Wayback Machine would tell a
 stranger which page about you is being examined.
 
+### Keeping what you found
+
+A controller's answer arrives weeks after the request, so exposure has to be comparable
+over time. `--store` keeps a run in an encrypted file:
+
+```sh
+fp scan --identity me.json --dump ~/dumps/ks-actual-praha-2026.xml \
+  --store ~/figprae/findings.age --passphrase-file ~/figprae/pass
+fp store --store ~/figprae/findings.age --passphrase-file ~/figprae/pass
+fp forget --store ~/figprae/findings.age --passphrase-file ~/figprae/pass --before 2026-06-01
+```
+
+The file is an [age](https://age-encryption.org) document under a passphrase, so you can
+open your own store with the `age` CLI and are not locked into this tool. Records ruled
+out as somebody else are counted and never kept. Nothing expires on its own: deleting
+your own evidence silently would be invisible exactly when it mattered, so `fp forget`
+is a command you run.
+
+A passphrase in a file is only as good as the file. Keep it off the same disk as the
+store if you can, and nowhere near a repository.
+
 ### The report is a dossier on you
 
 A finished report is the highest-value file on your disk: everything a stranger would

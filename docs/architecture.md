@@ -122,6 +122,23 @@ must be a reserved `.example`, `.test` or `.invalid` name. An entry's `opt_out_u
 folded into its notes, so it shows up in `fp sources`; getting it into a scan finding
 would need a field on `fp_core::Source`, which is a separate change.
 
+### The store
+
+`fp-store` keeps runs in an age document under a passphrase. A run is the unit: it can be
+compared with another and forgotten on its own. The crate depends on serde and age only,
+and holds plain records rather than engine types, so the stored format does not churn
+every time the correlator does; `fp-cli` maps between them.
+
+Four properties are load-bearing. A wrong passphrase is an error naming the store, never
+an empty store, because reading it as empty would invite a user to overwrite their own
+evidence. `Debug` is written by hand so a passphrase cannot print into a terminal. The
+format carries a version, so a store from another build is refused with its number
+rather than deserialised into something half-right. And records ruled out as another
+person stay counts: invariant 3 means the store has no quarantine table to put them in.
+
+Retention is explicit. `fp forget --all`, `--run <id>` or `--before <date>`, never a
+sweep on open.
+
 ### Evidence
 
 With a cache directory, the scan appends a row per body it reads to
