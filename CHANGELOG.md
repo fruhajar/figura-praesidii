@@ -20,6 +20,17 @@ Pending merge to `main`.
 - Versioning itself: `CHANGELOG.md`, [docs/releasing.md](docs/releasing.md), and
   `fp --version`, with the scan report's header carrying the version because a report is
   evidence and should say what produced it.
+- `.gitignore` covers `*.age` and the usual passphrase filenames, so a store cannot be
+  committed by accident.
+
+### Dependencies
+
+- `age` 0.13 for the store, which is the project's first cryptographic dependency and
+  brings **129 transitive crates**, among them a localisation framework, embedded assets
+  and post-quantum recipient types that this use has no need of. Default features are
+  off and make no difference. What it buys is a specified format with an independent
+  CLI, so a store can be opened without this binary. Whether that trade is worth it is
+  recorded as open in [docs/roadmap.md](docs/roadmap.md).
 
 ## [0.2.0] 2026-12-04
 

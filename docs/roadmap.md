@@ -138,6 +138,15 @@ is the statement shape with provenance per value, which this slice simplified to
 records; requests and deadlines, which belong to E5; and a passphrase prompt, since a
 passphrase file is only as safe as the file.
 
+**Open: whether `age` is worth 129 crates.** The store's one dependency pulls a
+localisation framework, embedded assets, async machinery and post-quantum recipient
+types to encrypt a single local file, and turning default features off changes nothing.
+The alternative is `chacha20poly1305` plus `scrypt`, roughly a dozen crates, at the cost
+of a bespoke container that the `age` CLI cannot open, and of assembling a construction
+rather than using a specified one. For a tool whose argument is that the data stays
+yours, independent access is worth something; for one that tells people to distrust what
+they cannot inspect, so is a small supply chain. Not settled.
+
 The largest hole, and the comparators disagree usefully. SpiderFoot's per-scan SQLite
 gives the run-as-diffable-unit. Aleph's statement tuples give provenance per value and
 multi-valued properties. Take both: one local store, encrypted at rest under a
