@@ -12,6 +12,8 @@ use fp_correlate::Verdict;
 use fp_lookup::{Catalog, Fetcher, OfflineFetcher, Query, ScanOptions, scan};
 use fp_request::Disclosure;
 
+const VERSION: &str = concat!("fp ", env!("CARGO_PKG_VERSION"));
+
 const USAGE: &str = "\
 fp, the Figura Praesidii self-lookup
 
@@ -19,6 +21,7 @@ fp, the Figura Praesidii self-lookup
   fp requests --identity me.json [opts]  draft the GDPR request for each finding
   fp sources [--catalog c.json]          list the sources and whether they are checked
   fp verify-sources [options]            check each source against the live site
+  fp --version                           which build this is
 
 Options
   --identity <file>   JSON description of yourself (required for scan)
@@ -62,6 +65,10 @@ fn main() -> ExitCode {
         "verify-sources" => cmd_verify(&args),
         "help" | "--help" | "-h" => {
             print!("{USAGE}");
+            return ExitCode::SUCCESS;
+        }
+        "version" | "--version" | "-V" => {
+            println!("{VERSION}");
             return ExitCode::SUCCESS;
         }
         other => Err(format!("unknown command {other:?}. Try `fp help`.")),
@@ -419,6 +426,15 @@ fn civil_from_days(days: i64) -> (i64, u32, u32) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The version is read from the manifest, never written twice: a report is evidence,
+    /// and evidence that misstates what produced it is worse than evidence with no
+    /// version at all.
+    #[test]
+    fn the_version_comes_from_the_manifest() {
+        assert_eq!(VERSION, format!("fp {}", env!("CARGO_PKG_VERSION")));
+        assert!(VERSION.starts_with("fp 0."), "{VERSION}");
+    }
 
     #[test]
     fn dates_round_trip() {

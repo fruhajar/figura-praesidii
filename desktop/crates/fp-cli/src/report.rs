@@ -10,7 +10,11 @@ use fp_request::Request;
 
 pub fn render(report: &Report, id: &Identity, locality: Option<&str>, today: &str) -> String {
     let mut out = String::new();
-    let _ = writeln!(out, "Figura Praesidii, self-lookup");
+    let _ = writeln!(
+        out,
+        "Figura Praesidii {}, self-lookup",
+        env!("CARGO_PKG_VERSION")
+    );
     let _ = writeln!(
         out,
         "Subject: {}{}",
