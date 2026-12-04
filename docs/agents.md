@@ -57,6 +57,12 @@ the shipped catalog: a mirror entry asserts a legal claim about that company, so
 belongs to the user who adds it locally. A valid-looking IČO or phone number in a fixture
 should be synthetic, not copied from a real entity.
 
+*Known gap, labelled rather than fixed:* the IČOs in the fixtures (`00000019`,
+`12345679`) were computed to satisfy the check digit rather than copied from anywhere,
+but a checksum-valid number can still be one the state has assigned. Nobody has looked,
+because the machine that wrote them cannot reach ARES. The falsifier is a single lookup:
+if either is assigned to a real entity, change it.
+
 **10. A letter discloses nothing the recipient did not already hold.** The
 identification block in `fp-request` is assembled from the linkage evidence, which means
 from values the source published, never from the identity file. Adding a field there
@@ -70,7 +76,7 @@ written with `--out-dir` is safe to send as-is.
 From `desktop/`:
 
 ```sh
-cargo test                  # 47 tests at the time of writing
+cargo test                  # the whole suite; CI runs the same three commands
 cargo clippy --all-targets  # expected to be silent
 cargo fmt --all
 ```

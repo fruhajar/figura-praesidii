@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use fp_core::{Identity, Protection, Record, Source, name::surname_root, protection_for};
 use fp_correlate::{Linkage, Verdict, link};
 
-use crate::catalog::{Catalog, ExtractKind, SourceEntry};
+use crate::catalog::{Catalog, SourceEntry};
 use crate::fetch::{FetchError, Fetcher};
 use crate::query::Query;
 use crate::xml;
@@ -168,21 +168,10 @@ fn collect(
     id: &Identity,
     report: &mut Report,
 ) {
-    let records = match entry.extract.kind {
-        ExtractKind::Labels => entry.records(body, url, observed),
-        ExtractKind::Json => match entry.json_records(body, url, observed) {
-            Ok(records) => records,
-            Err(e) => {
-                report.errors.push((entry.id.clone(), e));
-                return;
-            }
-        },
-        // A dump is read from disk, so a fetched body cannot be one.
-        ExtractKind::Xml => {
-            report.errors.push((
-                entry.id.clone(),
-                "xml extraction expects a downloaded dump, not a fetched page".into(),
-            ));
+    let records = match entry.records_by_kind(body, url, observed) {
+        Ok(records) => records,
+        Err(e) => {
+            report.errors.push((entry.id.clone(), e));
             return;
         }
     };

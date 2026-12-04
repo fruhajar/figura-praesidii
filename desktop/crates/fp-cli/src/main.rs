@@ -283,47 +283,101 @@ fn cmd_verify(args: &Args) -> Result<(), String> {
     let id = load_identity(args)?;
     let queries = Query::from_identity(&id, args.get("locality"));
     let query = queries.first().ok_or("identity has no usable name")?;
+    let dumps = dumps(args)?;
     let mut fetcher = fetcher(args)?;
+    let today = today();
 
     for entry in catalog.sources.iter().filter(|e| e.enabled) {
+        // A dump source answers from disk, so there is no URL to probe.
+        if entry.dump.is_some() {
+            verify_dump(entry, &dumps, &today, &id);
+            continue;
+        }
         let Some(url) = entry.url_for(query) else {
-            println!("{:<20} skipped (needs a locality)", entry.id);
+            println!(
+                "{:<24} not asked: needs a locality or an IČO this identity does not give",
+                entry.id
+            );
             continue;
         };
         match fetcher.get(&url, entry.min_interval_ms()) {
-            Ok(body) => {
-                let records = entry.records(&body, &url, &today());
-                let labels: Vec<&str> = entry
-                    .extract
-                    .fields
-                    .iter()
-                    .filter(|f| {
-                        fp_lookup::html::label_value(&fp_lookup::html::to_lines(&body), &f.labels)
-                            .is_some()
-                    })
-                    .map(|f| f.kind.as_str())
-                    .collect();
-                println!(
-                    "{:<20} reachable, {} record(s), labels found: {}",
-                    entry.id,
-                    records.len(),
-                    if labels.is_empty() {
-                        "none".to_string()
-                    } else {
-                        labels.join(", ")
-                    }
-                );
-                if records.is_empty() {
+            Ok(body) => match entry.records_by_kind(&body, &url, &today) {
+                Ok(records) => {
                     println!(
-                        "  no records parsed. Either the name is absent, or the labels are wrong."
+                        "{:<24} reachable, {} record(s), fields read: {}",
+                        entry.id,
+                        records.len(),
+                        fields_read(&records)
                     );
+                    if records.is_empty() {
+                        println!(
+                            "  nothing parsed. Either the name is absent, or the {} are wrong.",
+                            match entry.extract.kind {
+                                fp_lookup::catalog::ExtractKind::Json => "paths",
+                                _ => "labels",
+                            }
+                        );
+                    }
                 }
-            }
-            Err(e) => println!("{:<20} {e}", entry.id),
+                Err(e) => println!("{:<24} reachable, but {e}", entry.id),
+            },
+            Err(e) => println!("{:<24} {e}", entry.id),
         }
     }
     println!("\nMark a source verified in the catalog only after reading a page by hand.");
     Ok(())
+}
+
+fn verify_dump(entry: &fp_lookup::SourceEntry, dumps: &[PathBuf], today: &str, id: &Identity) {
+    if dumps.is_empty() {
+        println!(
+            "{:<24} bulk dump, nothing to check. Download one from {} and pass --dump",
+            entry.id,
+            entry.dump_hint().unwrap_or_default()
+        );
+        return;
+    }
+    let block = fp_lookup::xml::Block {
+        surname_roots: id
+            .names
+            .iter()
+            .filter_map(|n| n.surname.as_ref().map(|s| fp_core::name::surname_root(s)))
+            .collect(),
+    };
+    for path in dumps {
+        match entry.dump_records(path, today, &block) {
+            Ok(outcome) => {
+                println!(
+                    "{:<24} {} read, {} kept, {} other surnames; fields read: {}",
+                    entry.id,
+                    outcome.seen,
+                    outcome.records.len(),
+                    outcome.blocked,
+                    fields_read(&outcome.records)
+                );
+                if outcome.seen == 0 {
+                    println!("  no person elements found: extract.record_element is wrong.");
+                }
+            }
+            Err(e) => println!("{:<24} {}: {e}", entry.id, path.display()),
+        }
+    }
+}
+
+/// Which configured fields actually produced a value, which is the only thing an
+/// automated check can honestly say about a guessed source shape.
+fn fields_read(records: &[fp_core::Record]) -> String {
+    let mut kinds: Vec<&str> = records
+        .iter()
+        .flat_map(|r| r.attrs.iter().map(|a| a.kind()))
+        .collect();
+    kinds.sort_unstable();
+    kinds.dedup();
+    if kinds.is_empty() {
+        "none".to_string()
+    } else {
+        kinds.join(", ")
+    }
 }
 
 /// Days since the epoch to a civil date, so the crate needs no clock dependency.

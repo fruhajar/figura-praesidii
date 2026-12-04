@@ -280,6 +280,23 @@ impl SourceEntry {
         out
     }
 
+    /// Records from one fetched body, whichever shape the source has. One dispatch
+    /// point, so a new extract kind cannot reach the scan and miss `verify-sources`.
+    pub fn records_by_kind(
+        &self,
+        body: &str,
+        locator: &str,
+        observed: &str,
+    ) -> Result<Vec<Record>, String> {
+        match self.extract.kind {
+            ExtractKind::Labels => Ok(self.records(body, locator, observed)),
+            ExtractKind::Json => self.json_records(body, locator, observed),
+            ExtractKind::Xml => {
+                Err("xml extraction expects a downloaded dump, not a fetched body".into())
+            }
+        }
+    }
+
     /// Records from one JSON response.
     pub fn json_records(
         &self,
@@ -452,5 +469,51 @@ mod tests {
         if let Some(entry) = locality_only {
             assert!(entry.url_for(&q).is_none());
         }
+    }
+}
+
+#[cfg(test)]
+mod kind_tests {
+    use super::*;
+
+    fn entry(kind: &str, extra: &str) -> SourceEntry {
+        serde_json::from_str(&format!(
+            r#"{{"id":"s","title":"t","kind":"public_register",
+                 "query":{{"url":"https://s.test/x"}},
+                 "extract":{{"kind":"{kind}",{extra}
+                   "fields":[{{"kind":"name","labels":["Jméno:"],"template":"{{obchodniJmeno}}"}}]}}}}"#
+        ))
+        .unwrap()
+    }
+
+    #[test]
+    fn each_extract_kind_reaches_its_own_reader() {
+        let labels = entry("labels", "");
+        let records = labels
+            .records_by_kind(
+                "<p>Jméno: Jana Dvořáková</p>",
+                "https://s.test/x",
+                "2026-12-04",
+            )
+            .unwrap();
+        assert_eq!(records.len(), 1);
+
+        let json = entry("json", "");
+        let records = json
+            .records_by_kind(
+                r#"{"obchodniJmeno":"Jana Dvořáková"}"#,
+                "https://s.test/x",
+                "2026-12-04",
+            )
+            .unwrap();
+        assert_eq!(records.len(), 1);
+
+        // A dump is read from disk, so a fetched body is a configuration mistake and
+        // has to say so rather than quietly parsing as nothing.
+        let xml = entry("xml", r#""record_element":"OSOBA","#);
+        let err = xml
+            .records_by_kind("<OSOBA/>", "https://s.test/x", "2026-12-04")
+            .unwrap_err();
+        assert!(err.contains("dump"), "{err}");
     }
 }
