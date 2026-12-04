@@ -95,6 +95,16 @@ pub fn render(report: &Report, id: &Identity, locality: Option<&str>, today: &st
         let _ = writeln!(out);
     }
 
+    if let Some(manifest) = &report.evidence_manifest {
+        let _ = writeln!(out, "Evidence");
+        let _ = writeln!(
+            out,
+            "  Every body this run read is recorded in {}, with its hash, its size and\n               the date. Nothing was sent to a third-party archive: the address of a page\n               about you is itself an identifier.",
+            manifest.display()
+        );
+        let _ = writeln!(out);
+    }
+
     out.push_str(NEXT_STEPS);
     out.push_str(OFFER);
     out
@@ -180,6 +190,20 @@ fn section(out: &mut String, report: &Report, verdict: Verdict, heading: &str) {
         );
         if !extra.is_empty() {
             let _ = writeln!(out, "    also published: {}", extra.join("; "));
+        }
+
+        if let Some(e) = &f.evidence {
+            let _ = writeln!(
+                out,
+                "    preserved: {} bytes, sha256 {}, read {}{}",
+                e.bytes,
+                e.short_hash(),
+                e.observed,
+                e.path
+                    .as_ref()
+                    .map(|p| format!("\n      copy: {}", p.display()))
+                    .unwrap_or_default()
+            );
         }
 
         let p = &f.protection;

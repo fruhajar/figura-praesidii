@@ -24,7 +24,8 @@ Options
   --identity <file>   JSON description of yourself (required for scan)
   --catalog <file>    source catalog; the built-in one is used when omitted
   --locality <town>   scope the search; defaults to the town in your identity file
-  --cache <dir>       store and reuse fetched pages here
+  --cache <dir>       store and reuse fetched pages here, and record what was read
+                      in <dir>/evidence.jsonl: hash, size and date per body
   --dump <file>       a register open-data file to read (see `fp sources`)
   --dumps <dir>       read every .xml in this directory as a register dump
   --mirrors <dir>     load mirror registry entries from this directory (see mirrors/)
@@ -193,6 +194,7 @@ fn cmd_scan(args: &Args) -> Result<(), String> {
         locality: args.get("locality"),
         observed: &today,
         dumps: &dumps(args)?,
+        evidence_dir: args.get("cache").map(Path::new),
     };
     let report = scan(&id, &catalog, fetcher.as_mut(), &opts);
     let text = report::render(&report, &id, args.get("locality"), &today);
@@ -218,6 +220,7 @@ fn cmd_requests(args: &Args) -> Result<(), String> {
         locality: args.get("locality"),
         observed: &today,
         dumps: &dumps(args)?,
+        evidence_dir: args.get("cache").map(Path::new),
     };
     let report = scan(&id, &catalog, fetcher.as_mut(), &opts);
     let include_possible = args.has("include-possible");
