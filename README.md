@@ -190,6 +190,17 @@ sharing a surname root, either name order, titles stripped out of the name field
 - Breach and broker exposure, deadline tracking and the mobile emission measurement are
   described in the docs and not implemented.
 
+## Versions
+
+`CHANGELOG.md` says what each version added and what it still cannot do, and
+[docs/releasing.md](docs/releasing.md) is the policy: the workspace version in
+`desktop/Cargo.toml` is the only copy, it moves on every merge to `main`, and the project
+stays on 0.x until a source in the catalog has been checked against a live site.
+
+```sh
+fp --version
+```
+
 ## Documentation
 
 | Document | What is in it |
@@ -200,6 +211,7 @@ sharing a surname root, either name order, titles stripped out of the name field
 | [docs/online.md](docs/online.md) | The hosted surface, and the invariant it must keep. |
 | [docs/mobile.md](docs/mobile.md) | Device emission measurement on Android. |
 | [docs/roadmap.md](docs/roadmap.md) | Possible expansions, drafted against comparable tools. |
+| [docs/releasing.md](docs/releasing.md) | Where the version lives and when it moves. |
 | [docs/agents.md](docs/agents.md) | Instructions for coding agents working in this repo. |
 
 ## Contributing

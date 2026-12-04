@@ -1,0 +1,55 @@
+# Changelog
+
+Versions are bumped on a merge to `main`; see [docs/releasing.md](docs/releasing.md).
+Dates are the merge date.
+
+The project stays on 0.x while no source in the catalog has been checked against a live
+site, because the shape of a finding could still change entirely once someone reads a
+real page.
+
+## [0.2.0] 2026-12-04
+
+### Added
+
+- **GDPR request generator.** One Czech letter per finding, on the route that target
+  admits: Article 15 for a register, Article 21 plus 17(1)(c) for a mirror, Costeja
+  delisting for a search engine, plain Article 17 elsewhere. `fp requests`, with
+  `--out-dir` writing one letter per file.
+- **Registers read from their bulk open data.** `extract.kind: "xml"` streams a
+  downloaded dump, blocking on the surname before anything is kept. `--dump`, `--dumps`.
+- **ARES lookup by your own IČO.** `extract.kind: "json"` with dotted paths; `{ico}` in a
+  URL template expands per registration number you assert.
+- **The mirror registry.** `mirrors/` holds one JSON file per commercial mirror, merged
+  into the catalog by `--mirrors <dir>`. Nothing real ships.
+- **Evidence recording.** With `--cache`, every body a run reads is appended to
+  `<cache>/evidence.jsonl` with a SHA-256, size and date, and each finding prints the
+  hash it rests on. Nothing is sent to a third-party archive.
+- CI on pull requests into `main` or on demand: format, clippy, tests and the offline
+  demo.
+- `fp --version`, and the version in the scan report's header, because a report is
+  evidence and should say what produced it.
+
+### Changed
+
+- `fp sources` and `fp verify-sources` report per extraction kind rather than assuming
+  HTML labels, so a dump or a JSON source is no longer told its labels are wrong.
+- The `or.justice.cz` and `rzp.cz` scrapers are disabled behind their open-data
+  equivalents.
+
+### Still cannot
+
+- Verify any source. Every URL template, XML element name and JSON path is an informed
+  guess, marked `verified: false` and named as unchecked in every report, because the
+  machine that wrote them cannot reach the registers.
+- Keep anything encrypted. The findings store, the deadline tracker and the ÚOOÚ
+  complaint generator are described in `docs/roadmap.md` and not built.
+- Cite an evidence hash inside a generated letter.
+
+## [0.1.0] 2026-11-23
+
+### Added
+
+- Correlation engine with per-field evidence, the namesake gate and conflict vetoes.
+- Locality-scoped lookup over a label-based HTML extractor, with a polite fetcher and an
+  on-disk cache.
+- The documentation set, and MPL-2.0 with DCO sign-off.
