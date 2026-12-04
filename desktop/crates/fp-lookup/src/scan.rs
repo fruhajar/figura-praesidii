@@ -8,6 +8,7 @@ use fp_core::{Identity, Protection, Record, Source, name::surname_root, protecti
 use fp_correlate::{Linkage, Verdict, link};
 
 use crate::catalog::{Catalog, SourceEntry};
+use crate::evidence::{self, Evidence};
 use crate::fetch::{FetchError, Fetcher};
 use crate::query::Query;
 use crate::xml;
@@ -20,6 +21,8 @@ pub struct Finding {
     pub record: Record,
     pub linkage: Linkage,
     pub protection: Protection,
+    /// The bytes this finding rests on: hash, size and when they were read.
+    pub evidence: Option<Evidence>,
 }
 
 #[derive(Debug, Default)]
@@ -41,6 +44,8 @@ pub struct Report {
     pub dump_blocked: usize,
     /// Sources whose dump hit a limit, where an absent finding proves nothing.
     pub truncated: Vec<String>,
+    /// Where the manifest was appended, for the report to name.
+    pub evidence_manifest: Option<PathBuf>,
 }
 
 /// Everything a scan needs besides the identity and the catalog.
@@ -50,6 +55,9 @@ pub struct ScanOptions<'a> {
     pub observed: &'a str,
     /// Bulk open-data files the user has downloaded.
     pub dumps: &'a [PathBuf],
+    /// Where to append the evidence manifest. Only ever the cache directory, because
+    /// that is the one place the user asked for writing.
+    pub evidence_dir: Option<&'a Path>,
 }
 
 pub fn scan(
@@ -67,7 +75,14 @@ pub fn scan(
             report.unverified.push(entry.id.clone());
         }
         if entry.dump.is_some() {
-            read_dumps(entry, opts.dumps, observed, id, &mut report);
+            read_dumps(
+                entry,
+                opts.dumps,
+                observed,
+                id,
+                &mut report,
+                opts.evidence_dir,
+            );
             continue;
         }
         // One URL per source, however many names produced it: an IČO lookup is the
@@ -87,7 +102,16 @@ pub fn scan(
         }
         for url in urls {
             match fetcher.get(&url, entry.min_interval_ms()) {
-                Ok(body) => collect(entry, &body, &url, observed, id, &mut report),
+                Ok(body) => {
+                    let evidence = record(
+                        opts.evidence_dir,
+                        &url,
+                        body.as_bytes(),
+                        observed,
+                        &mut report,
+                    );
+                    collect(entry, &body, &url, observed, id, &mut report, evidence);
+                }
                 Err(FetchError::Budget) => {
                     report
                         .errors
@@ -116,6 +140,7 @@ fn read_dumps(
     observed: &str,
     id: &Identity,
     report: &mut Report,
+    evidence_dir: Option<&Path>,
 ) {
     if dumps.is_empty() {
         let hint = entry.dump_hint().unwrap_or_default();
@@ -142,6 +167,7 @@ fn read_dumps(
     }
 
     for path in dumps {
+        let evidence = record_dump(evidence_dir, Path::new(path), observed, report);
         match entry.dump_records(Path::new(path), observed, &block) {
             Ok(outcome) => {
                 report.dump_seen += outcome.seen;
@@ -151,11 +177,81 @@ fn read_dumps(
                         .truncated
                         .push(format!("{}: {}", entry.id, path.display()));
                 }
-                for record in outcome.records {
-                    judge(entry, record, id, report);
+                for r in outcome.records {
+                    judge(entry, r, id, report, evidence.clone());
                 }
             }
             Err(e) => report.errors.push((entry.id.clone(), e)),
+        }
+    }
+}
+
+/// Appends one row and hands back what it recorded, so the finding can carry it. An
+/// absence is a claim too: a page that matched nothing is recorded all the same.
+fn record(
+    dir: Option<&Path>,
+    source: &str,
+    body: &[u8],
+    observed: &str,
+    report: &mut Report,
+) -> Option<Evidence> {
+    let dir = dir?;
+    let preserved = crate::fetch::Cache::new(dir).path_for(source);
+    let e = Evidence::of(
+        source,
+        body,
+        observed,
+        preserved.exists().then_some(preserved),
+    );
+    match evidence::append(dir, &e) {
+        Ok(()) => {
+            report.evidence_manifest = Some(evidence::manifest_path(dir));
+            Some(e)
+        }
+        Err(err) => {
+            report
+                .errors
+                .push(("evidence".into(), format!("{}: {err}", dir.display())));
+            None
+        }
+    }
+}
+
+/// A dump is evidence as much as a page, and it is hashed by streaming so a court-year
+/// never lands in memory just to be recorded.
+fn record_dump(
+    dir: Option<&Path>,
+    path: &Path,
+    observed: &str,
+    report: &mut Report,
+) -> Option<Evidence> {
+    let dir = dir?;
+    let (sha256, bytes) = match evidence::sha256_file(path) {
+        Ok(v) => v,
+        Err(err) => {
+            report
+                .errors
+                .push(("evidence".into(), format!("{}: {err}", path.display())));
+            return None;
+        }
+    };
+    let e = Evidence {
+        source: path.display().to_string(),
+        sha256,
+        bytes,
+        observed: observed.to_string(),
+        path: Some(path.to_path_buf()),
+    };
+    match evidence::append(dir, &e) {
+        Ok(()) => {
+            report.evidence_manifest = Some(evidence::manifest_path(dir));
+            Some(e)
+        }
+        Err(err) => {
+            report
+                .errors
+                .push(("evidence".into(), format!("{}: {err}", dir.display())));
+            None
         }
     }
 }
@@ -167,6 +263,7 @@ fn collect(
     observed: &str,
     id: &Identity,
     report: &mut Report,
+    evidence: Option<Evidence>,
 ) {
     let records = match entry.records_by_kind(body, url, observed) {
         Ok(records) => records,
@@ -175,12 +272,18 @@ fn collect(
             return;
         }
     };
-    for record in records {
-        judge(entry, record, id, report);
+    for r in records {
+        judge(entry, r, id, report, evidence.clone());
     }
 }
 
-fn judge(entry: &SourceEntry, record: Record, id: &Identity, report: &mut Report) {
+fn judge(
+    entry: &SourceEntry,
+    record: Record,
+    id: &Identity,
+    report: &mut Report,
+    evidence: Option<Evidence>,
+) {
     let linkage = link(id, &record, entry.kind);
     match linkage.verdict {
         Verdict::Excluded => report.excluded += 1,
@@ -191,6 +294,7 @@ fn judge(entry: &SourceEntry, record: Record, id: &Identity, report: &mut Report
             record,
             linkage,
             protection: protection_for(entry.kind),
+            evidence,
         }),
     }
 }

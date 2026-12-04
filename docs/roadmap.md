@@ -109,6 +109,12 @@ legal claim about a named company, so each one needs a human to have read the pa
 
 ### E3. Evidence preservation
 
+**Done for the report.** A scan with `--cache` records every body it read, pages and
+dumps alike, in `<cache>/evidence.jsonl`, and each finding prints the hash it rests on.
+No third-party archiving, as below. What is left is citing the hash inside a generated
+letter, which needs `fp-request` and is a separate brief, and the durable store that E4
+describes: the manifest sits beside the cache rather than inside anything encrypted.
+
 Optery sells screenshots; figprae currently keeps nothing. A controller can take the
 page down and deny it ever said that, and the ÚOOÚ complaint expects copies of the
 correspondence.

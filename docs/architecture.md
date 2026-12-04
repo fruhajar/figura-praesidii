@@ -122,6 +122,25 @@ must be a reserved `.example`, `.test` or `.invalid` name. An entry's `opt_out_u
 folded into its notes, so it shows up in `fp sources`; getting it into a scan finding
 would need a field on `fp_core::Source`, which is a separate change.
 
+### Evidence
+
+With a cache directory, the scan appends a row per body it reads to
+`<cache>/evidence.jsonl`: source, SHA-256, size, date, and the path of the preserved
+copy. A dump is recorded the same way, hashed by streaming so a court-year never lands
+in memory just to be measured. Rows are appended, never rewritten, so a later run cannot
+quietly revise what an earlier one recorded, and a repeated row is itself a fact: the
+same page, read again on another date.
+
+Three decisions worth keeping: the hash comes from `sha2` rather than a hand-rolled
+implementation, because the whole point is that someone else can reproduce it in a
+dispute; a body that matched nobody is recorded too, since an absence is also a claim;
+and the manifest is written only inside the `--cache` directory, which is the one place
+the user asked for writing.
+
+No third-party archive is ever contacted. Submitting a URL to one would disclose which
+page about the user is being examined, which is the online tier's invariant wearing a
+different coat.
+
 Politeness is built in on the fetching path: GET only, one locality at a time, a
 per-host minimum interval, a per-run request budget, an on-disk cache, and a user agent
 that says plainly it is one person looking themselves up. The open-data path sidesteps

@@ -138,6 +138,18 @@ It finds her sole-trader entity in ARES, her officer record in the register's op
 data, the same record scraped from the register's web interface, and the mirror copying
 it; names the route for each; and discards three records belonging to other people.
 
+### What the scan preserves
+
+With `--cache <dir>`, every body a run reads is recorded in `<dir>/evidence.jsonl`: the
+source, a SHA-256, the size and the date. The preserved copy is the cached page itself.
+Each finding in the report then names the hash it rests on, so a controller taking a page
+down later does not take your evidence with it, and a complaint to ÚOOÚ can quote
+exactly what you saw and when.
+
+Nothing is sent to a third-party archive, not even to timestamp it. The address of a page
+about you is itself an identifier, and handing it to the Wayback Machine would tell a
+stranger which page about you is being examined.
+
 ### The report is a dossier on you
 
 A finished report is the highest-value file on your disk: everything a stranger would

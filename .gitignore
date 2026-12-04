@@ -14,6 +14,10 @@ identity.json
 /findings/
 /reports/
 
+# Evidence manifests record what was looked up and when. Never commit one, here or
+# anywhere: it is a log of someone's own exposure.
+evidence.jsonl
+
 # Runtime page caches. The fixtures under desktop/example/cache are tracked on
 # purpose; any other cache directory is not.
 /cache/

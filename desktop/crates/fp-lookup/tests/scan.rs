@@ -70,6 +70,7 @@ fn finds_the_user_and_drops_the_namesake() {
         locality: None,
         observed: "2026-11-18",
         dumps: &[],
+        evidence_dir: None,
     };
     let report = scan(&id, &catalog, &mut fetcher, &opts);
 
@@ -95,6 +96,7 @@ fn an_offline_miss_is_an_error_not_an_empty_result() {
         locality: Some("praha"),
         observed: "2026-11-18",
         dumps: &[],
+        evidence_dir: None,
     };
     let report = scan(&me(), &catalog(), &mut fetcher, &opts);
     assert!(report.findings.is_empty());
@@ -163,6 +165,7 @@ fn an_ico_lookup_is_one_request_however_many_names_you_have() {
         locality: None,
         observed: "2026-12-03",
         dumps: &[],
+        evidence_dir: None,
     };
     let report = scan(&id, &catalog, &mut fetcher, &opts);
 
@@ -195,6 +198,7 @@ fn without_an_ico_the_source_is_not_asked_at_all() {
         locality: None,
         observed: "2026-12-03",
         dumps: &[],
+        evidence_dir: None,
     };
 
     let report = scan(&no_ico, &json_catalog(), &mut fetcher, &opts);
