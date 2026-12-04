@@ -2,7 +2,8 @@
 <!-- Synthetic stand-in for a dataor.justice.cz court-year dump. The element names
      follow the documented shape; nobody has checked them against a real file, which is
      exactly why they live in the catalog rather than in code. All subjects are
-     fictional. -->
+     fictional. The IČOs satisfy the check digit but have never been looked up in
+     ARES, so if one turns out to be assigned to a real entity it should be changed. -->
 <VYPIS>
   <ZAPIS>
     <ICO>00000019</ICO>

@@ -16,6 +16,7 @@ use quick_xml::Reader;
 use quick_xml::events::Event;
 
 use crate::catalog::FieldSpec;
+use crate::extract::{Hit, render, render_field};
 
 pub struct XmlPlan<'a> {
     /// The element enclosing one subject, so a company's own fields do not leak onto
@@ -56,12 +57,6 @@ impl Block {
             .collect();
         self.surname_roots.iter().any(|r| roots.contains(r))
     }
-}
-
-#[derive(Debug)]
-pub struct Hit {
-    pub attrs: Vec<Attribute>,
-    pub locator: Option<String>,
 }
 
 #[derive(Debug, Default)]
@@ -199,7 +194,7 @@ fn finish(
         let Some(template) = &field.template else {
             continue;
         };
-        let rendered = render_field(template, values);
+        let rendered = render_field(template, |k| values.get(k).cloned());
         if rendered.is_empty() {
             continue;
         }
@@ -220,7 +215,7 @@ fn finish(
         let Some(template) = &field.template else {
             continue;
         };
-        let rendered = render_field(template, subject);
+        let rendered = render_field(template, |k| subject.get(k).cloned());
         if rendered.is_empty() {
             continue;
         }
@@ -231,7 +226,7 @@ fn finish(
 
     let locator = plan
         .locator_template
-        .map(|t| render(t, subject))
+        .map(|t| render(t, |k| subject.get(k).cloned()))
         .filter(|l| !l.is_empty() && !l.contains('{'));
 
     Some(Hit { attrs, locator })
@@ -241,100 +236,9 @@ fn local_name(raw: &[u8]) -> String {
     String::from_utf8_lossy(raw).to_string()
 }
 
-/// A field value: placeholders substituted, then tidied, because a missing part should
-/// collapse rather than leave a hole. An address without its house number reads
-/// `Nuselská 123`, not `Nuselská 123/,  , 14000`.
-pub fn render_field(template: &str, values: &HashMap<String, String>) -> String {
-    tidy(&render(template, values))
-}
-
-/// Plain substitution, no tidying. Used for the locator, where `https://` must survive.
-pub fn render(template: &str, values: &HashMap<String, String>) -> String {
-    let mut out = String::with_capacity(template.len());
-    let mut rest = template;
-
-    while let Some(start) = rest.find('{') {
-        out.push_str(&rest[..start]);
-        let after = &rest[start + 1..];
-        let Some(end) = after.find('}') else {
-            out.push_str(&rest[start..]);
-            return out;
-        };
-        if let Some(value) = values.get(&after[..end]) {
-            out.push_str(value);
-        }
-        rest = &after[end + 1..];
-    }
-    out.push_str(rest);
-    out
-}
-
-fn tidy(s: &str) -> String {
-    s.split(',')
-        .map(|segment| {
-            segment
-                .split_whitespace()
-                .collect::<Vec<_>>()
-                .join(" ")
-                .trim_matches('/')
-                .replace("//", "/")
-        })
-        .filter(|segment| !segment.is_empty())
-        .collect::<Vec<_>>()
-        .join(", ")
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    fn values(pairs: &[(&str, &str)]) -> HashMap<String, String> {
-        pairs
-            .iter()
-            .map(|(k, v)| (k.to_string(), v.to_string()))
-            .collect()
-    }
-
-    #[test]
-    fn a_missing_part_collapses_instead_of_leaving_holes() {
-        let full = values(&[
-            ("ULICE", "Nuselská"),
-            ("CISLO_PO", "123"),
-            ("CISLO_OR", "45"),
-            ("MESTO", "Praha 4"),
-            ("PSC", "140 00"),
-        ]);
-        let template = "{ULICE} {CISLO_PO}/{CISLO_OR}, {MESTO}, {PSC}";
-        assert_eq!(
-            render_field(template, &full),
-            "Nuselská 123/45, Praha 4, 140 00"
-        );
-
-        let no_orientation = values(&[
-            ("ULICE", "Nuselská"),
-            ("CISLO_PO", "123"),
-            ("MESTO", "Brno"),
-        ]);
-        assert_eq!(
-            render_field(template, &no_orientation),
-            "Nuselská 123, Brno"
-        );
-
-        let town_only = values(&[("MESTO", "Brno")]);
-        assert_eq!(render_field(template, &town_only), "Brno");
-    }
-
-    #[test]
-    fn a_locator_keeps_its_double_slash() {
-        let subject = values(&[("ICO", "00000019")]);
-        assert_eq!(
-            render(
-                "https://ares.gov.cz/ekonomicke-subjekty?ico={ICO}",
-                &subject
-            ),
-            "https://ares.gov.cz/ekonomicke-subjekty?ico=00000019"
-        );
-    }
 
     #[test]
     fn the_block_matches_across_gendered_forms_and_name_order() {

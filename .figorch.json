@@ -1,0 +1,6 @@
+{
+  "kind": "a Rust workspace",
+  "build_root": "desktop",
+  "house_rules": ["AGENTS.md", "docs/scope.md"],
+  "target_dir": "desktop/target"
+}

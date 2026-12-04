@@ -1,0 +1,18 @@
+{
+  "host": "vypis.example",
+  "title": "Výpis osob (registry demo)",
+  "copies_from": "register.dump.test",
+  "opt_out_url": "https://vypis.example/gdpr",
+  "controller": { "name": "Výpis s.r.o.", "email": "info@vypis.example" },
+  "verified": true,
+  "notes": "Demo entry: shows a mirror arriving from the registry rather than the catalog.",
+  "query": { "url": "https://vypis.example/osoba?jmeno={name}&mesto={locality}" },
+  "extract": {
+    "record_split": "Jméno",
+    "fields": [
+      { "kind": "name", "labels": ["Jméno"] },
+      { "kind": "birth_date", "labels": ["Narozena"] },
+      { "kind": "address", "labels": ["Adresa"] }
+    ]
+  }
+}

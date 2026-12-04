@@ -10,6 +10,9 @@ pub struct Query {
     pub given: Option<String>,
     pub locality: Option<String>,
     pub birth_year: Option<i32>,
+    /// Registration numbers the user asserted. Not name-scoped: an IČO identifies the
+    /// person, so every query carries all of them.
+    pub icos: Vec<String>,
 }
 
 impl Query {
@@ -27,6 +30,7 @@ impl Query {
                 given: n.given().first().cloned(),
                 locality: locality.clone(),
                 birth_year: id.birth_date.map(|d| d.year),
+                icos: id.icos.iter().map(|i| i.as_str().to_string()).collect(),
             })
             .collect()
     }

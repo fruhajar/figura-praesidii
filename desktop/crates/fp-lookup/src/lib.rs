@@ -6,14 +6,18 @@
 //! `verified` flag, so an unchecked guess cannot pass itself off as a clean result.
 
 pub mod catalog;
+pub mod extract;
 pub mod fetch;
 pub mod html;
+pub mod json;
+pub mod mirrors;
 pub mod query;
 pub mod scan;
 pub mod xml;
 
 pub use catalog::{Catalog, SourceEntry};
 pub use fetch::{Cache, FetchError, Fetcher, OfflineFetcher};
+pub use mirrors::MirrorEntry;
 pub use query::Query;
 pub use scan::{Finding, Report, ScanOptions, scan};
 

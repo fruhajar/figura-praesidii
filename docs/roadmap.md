@@ -55,12 +55,18 @@ not a stable position if it depends on labour.
 
 ### E1. Registers via official open data
 
-**Partly done.** The dump half is built: `extract.kind: "xml"` streams a downloaded
-dump, blocks on the surname before keeping anything, renders the locator from the
-subject's IČO, and reports its caps. `dataor.justice.cz` is in the catalog and the
-or.justice.cz scrape is disabled behind it. Still to do: the ARES REST service, which is
-what covers sole traders where no dump exists, and verifying the element names against a
-real file.
+**Done, except for name search.** `extract.kind: "xml"` streams a downloaded dump,
+blocks on the surname before keeping anything, renders the locator from the subject's
+IČO, and reports its caps. `extract.kind: "json"` covers ARES, looked up by the user's
+own IČO, which is how sole traders are reached where no dump exists.
+`dataor.justice.cz` and `ares.gov.cz` are in the catalog; the or.justice.cz and rzp.cz
+scrapes are disabled behind them.
+
+What is left needs a networked machine. ARES search by *name* is `POST
+/ekonomicke-subjekty/vyhledat` with a filter body whose field names could not be checked
+from here, and the fetcher is GET-only, so the entry ships disabled rather than as a
+guess that would quietly return 400 (open question 2). The XML element names and the
+JSON paths are both still unverified (open question 3).
 
 Replace the or.justice.cz scrape with the `dataor.justice.cz` dumps, and the
 session-based RŽP form with the ARES REST service. The registration court in the dump
@@ -76,6 +82,14 @@ looked". Effort: medium to large. No invariant is at risk; the politeness rules 
 easier rather than harder.
 
 ### E2. The mirror registry, published as CC0 open data
+
+**Done, except publishing.** `mirrors/` is the registry, `fp-lookup::mirrors` loads a
+directory of entries into the catalog, and `fp scan --mirrors <dir>` uses them. The
+shipped registry is a template only, enforced by a test on the host suffix. Two things
+remain: the CC0 dedication itself, which is a licensing decision and belongs in
+`LICENSE`; and surfacing `opt_out_url` in a scan finding rather than only in
+`fp sources`, which needs a field on `fp_core::Source`. Importing controller contacts
+from datenanfragen's CC0 database is still untouched and still needs a network.
 
 Already proposed in [online.md](online.md). datenanfragen/data proves the shape works,
 and its CC0 licence means its controller contacts can be imported rather than retyped.

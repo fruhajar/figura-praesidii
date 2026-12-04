@@ -1,0 +1,26 @@
+{
+  "host": "template.example",
+  "title": "Template: copy this, point it at a site that ranks on your name",
+  "copies_from": "or.justice.cz",
+  "opt_out_url": "https://template.example/gdpr",
+  "controller": {
+    "name": "fill in from the site's imprint",
+    "email": "fill in from the site's imprint",
+    "postal": null
+  },
+  "verified": false,
+  "notes": "Replace every field. Read the live page before setting verified to true.",
+  "query": {
+    "url": "https://template.example/osoba?jmeno={name}&mesto={locality}",
+    "requires_locality": false,
+    "min_interval_ms": 3000
+  },
+  "extract": {
+    "record_split": "Jméno",
+    "fields": [
+      { "kind": "name", "labels": ["Jméno", "Jméno a příjmení"] },
+      { "kind": "birth_date", "labels": ["Narozen", "Narozena", "Datum narození"] },
+      { "kind": "address", "labels": ["Adresa", "Bydliště"] }
+    ]
+  }
+}

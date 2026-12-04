@@ -71,8 +71,33 @@ fp scan --identity me.json --dump ~/dumps/ks-actual-praha-2026.xml
 
 The registration court in the filename is the locality scoping. Nothing is fetched, so
 there is no rate limit to respect, and the schema is stable in a way guessed HTML labels
-never are. Scraping is still how the commercial mirrors are read, because none of them
-publish open data.
+never are.
+
+If you are a registered sole trader, put your IČO in the identity file as well. ARES,
+the Ministry of Finance's register, answers over a documented REST interface, and for a
+sole trader the entity is the person: the entity name is your name and the registered
+address is usually your home. Looking yourself up by your own registration number needs
+no name search and no guessing, which makes it the highest-confidence finding the tool
+can produce.
+
+Scraping is still how the commercial mirrors are read, because none of them publish open
+data.
+
+### Mirrors are a registry you keep yourself
+
+A mirror is a commercial site that republishes a register and ranks on people's names.
+The register's own entry cannot be erased; a mirror's can, which makes the mirrors the
+targets that matter. One mirror is one JSON file, so adding one is adding a file:
+
+```sh
+fp scan --identity me.json --mirrors ~/figprae/mirrors
+```
+
+[mirrors/](mirrors/) documents the format and ships a template and nothing else. An
+entry names a company and asserts that it republishes register data for its own
+commercial ends, which is a legal claim about that company, and the person making it
+should be the person sending the letter. Search your own name, see which sites rank
+above the register, and write an entry for each.
 
 Then draft the letters for what it found:
 
@@ -106,9 +131,12 @@ cargo run --manifest-path desktop/Cargo.toml -p fp-cli -- scan \
   --dump desktop/example/dump-sample.xml
 ```
 
-It finds her entry in the register's open data, the same entry scraped from the
-register's web interface, and the mirror copying it; names the route for each; and
-discards three records belonging to other people.
+(The three sources in the demo stand in for open data, a REST API and a scraped page, so
+all three extraction paths are exercised.)
+
+It finds her sole-trader entity in ARES, her officer record in the register's open
+data, the same record scraped from the register's web interface, and the mirror copying
+it; names the route for each; and discards three records belonging to other people.
 
 ### The report is a dossier on you
 

@@ -67,7 +67,7 @@ result that looks exactly like a clean one. `fp verify-sources` checks reachabil
 label presence from a machine that can reach the hosts; a human still has to read a page
 before marking anything verified.
 
-There are two extraction paths, chosen per source by `extract.kind`.
+There are three extraction paths, chosen per source by `extract.kind`.
 
 **Open data, for registers.** The Czech registers publish officer records as bulk
 XML, so a dump is read from a file the user downloads rather than fetched: no rate limit
@@ -77,17 +77,50 @@ and both a record cap and a byte cap are reported rather than silently truncatin
 Element names live in the catalog like everything else, because no dump could be read
 from the machine that wrote them.
 
-Two details carry weight here. A **surname block** runs before anything is kept: one
+Value assembly is shared between the structured paths: `extract.rs` renders
+`{placeholder}` templates and tidies the result, so a Czech address built from five
+separate fields collapses cleanly when one of them is absent, and a locator URL keeps
+its `https://`.
+
+Two details carry weight in the dump path. A **surname block** runs before anything is kept: one
 court-year holds hundreds of thousands of strangers, and blocking is a speed trick in
 record linkage but the privacy rule here, since those people must never reach the user's
 report. And the **locator is rendered from the subject's own fields**
 (`https://ares.gov.cz/ekonomicke-subjekty?ico={ICO}`), so a request cites the register
 entry rather than a file path on the user's laptop.
 
+**JSON, for ARES.** The Ministry of Finance's register of economic entities answers
+over a documented REST interface, and field paths are dotted (`sidlo.nazevUlice`), with
+numeric segments indexing arrays. The entry point is the user's own IČO: `{ico}` in a URL
+template expands to one URL per registration number the identity asserts, and a source
+whose template needs an IČO is simply not asked when none was given. URLs are
+deduplicated per source, because an IČO lookup is the same request however many names
+the user has. For a sole trader this is the highest-confidence finding available, since
+the entity is the person and the match rests on a registration number rather than on a
+name.
+
 **Labels, for everything else.** Extraction flattens HTML to labelled lines rather than
 parsing it, because the Czech registers' label text outlives their markup. Page-level fields (the company a full
 extract is about) are read separately from per-person fields, so one officer's company
 cannot leak onto the next officer's record.
+
+### The mirror registry
+
+`mirrors/` holds one JSON file per commercial mirror, and `fp-lookup`'s loader merges a
+directory of them into a `Catalog` as `commercial_mirror` sources. An entry is a catalog
+source entry wrapped in registry metadata, so a mirror is read by the same label
+extractor as any other scraped page and needs no Rust change to add.
+
+Two things the loader decides rather than the file: the kind is always
+`commercial_mirror`, because a registry file must not be able to claim a legal route it
+is not entitled to, and the id is always the host, so one host is one controller. A
+clash with a catalog id is an error naming both rather than a silent overwrite, which
+would change which route a finding gets.
+
+Nothing real ships in the registry, and a test enforces it: every shipped entry's host
+must be a reserved `.example`, `.test` or `.invalid` name. An entry's `opt_out_url` is
+folded into its notes, so it shows up in `fp sources`; getting it into a scan finding
+would need a field on `fp_core::Source`, which is a separate change.
 
 Politeness is built in on the fetching path: GET only, one locality at a time, a
 per-host minimum interval, a per-run request budget, an on-disk cache, and a user agent
