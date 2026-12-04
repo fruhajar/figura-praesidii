@@ -381,3 +381,110 @@ pub fn render_requests(requests: &[Request], held_back: usize, report: &Report) 
     );
     out
 }
+
+/// The statutory clock per drafted request. Dates are printed beside the status so a
+/// mistyped sending date is visible rather than silently shifting a deadline.
+pub fn render_tracked(requests: &[fp_store::TrackedRequest], today: &str) -> String {
+    let mut out = String::new();
+    if requests.is_empty() {
+        let _ = writeln!(
+            out,
+            "No requests tracked. Draft some with `fp requests --store`."
+        );
+        return out;
+    }
+
+    let _ = writeln!(out, "Tracked requests, as of {today}\n");
+    for r in requests {
+        let status = r.status(today);
+        let _ = writeln!(
+            out,
+            "{:<44} {:<9} {}",
+            r.id,
+            status.label(),
+            r.recipient.as_deref().unwrap_or("recipient unknown")
+        );
+        let _ = write!(out, "    drafted {}", r.drafted);
+        if let Some(sent) = &r.sent {
+            let _ = write!(out, ", sent {sent}");
+        }
+        if let Some(due) = &r.due {
+            let _ = write!(out, ", reply due {due}");
+        }
+        if let Some(extended) = &r.extended_due {
+            let _ = write!(out, " (extensible to {extended})");
+        }
+        if let Some(answered) = &r.answered {
+            let _ = write!(out, ", answered {answered}");
+        }
+        let _ = writeln!(out);
+        if let Some(outcome) = &r.outcome {
+            for line in wrap(outcome, 68) {
+                let _ = writeln!(out, "      {line}");
+            }
+        }
+        if status == fp_store::Status::Overdue {
+            let _ = writeln!(
+                out,
+                "      The month has passed with no answer. A complaint to ÚOOÚ under\n      \
+                 Art. 77 is the next step, and the evidence for it is in your store."
+            );
+        }
+    }
+    out
+}
+
+/// An ICS calendar of the open deadlines.
+///
+/// This file usually ends up in a calendar someone else hosts, so it carries a request
+/// id, a due date and the controller, and nothing that identifies the person it is
+/// about. All-day events: a statutory deadline is a date, with no time of day.
+pub fn ics(requests: &[fp_store::TrackedRequest], today: &str) -> String {
+    let mut out = String::new();
+    out.push_str("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//figura-praesidii//EN\r\n");
+    out.push_str("CALSCALE:GREGORIAN\r\n");
+
+    for r in requests {
+        let Some(due) = &r.due else { continue };
+        if r.answered.is_some() {
+            continue;
+        }
+        let stamp = today.replace('-', "");
+        let _ = writeln!(out, "BEGIN:VEVENT\r");
+        let _ = writeln!(out, "UID:{}@figura-praesidii\r", escape_ics(&r.id));
+        let _ = writeln!(out, "DTSTAMP:{stamp}T000000Z\r");
+        let _ = writeln!(out, "DTSTART;VALUE=DATE:{}\r", due.replace('-', ""));
+        let _ = writeln!(
+            out,
+            "SUMMARY:GDPR reply due: {}\r",
+            escape_ics(r.recipient.as_deref().unwrap_or("unknown recipient"))
+        );
+        let _ = writeln!(
+            out,
+            "DESCRIPTION:Request {} ({}). Sent {}. No reply by this date means a \
+             complaint under Art. 77 is available.\r",
+            escape_ics(&r.id),
+            escape_ics(&r.kind),
+            escape_ics(r.sent.as_deref().unwrap_or("unknown"))
+        );
+        let _ = writeln!(out, "END:VEVENT\r");
+    }
+    out.push_str("END:VCALENDAR\r\n");
+    out
+}
+
+/// RFC 5545 escaping: a comma or a semicolon would otherwise end the property value.
+fn escape_ics(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    for ch in s.chars() {
+        match ch {
+            '\\' | ';' | ',' => {
+                out.push('\\');
+                out.push(ch);
+            }
+            '\n' | '\r' => out.push_str("\\n"),
+            c => out.push(c),
+        }
+    }
+    out
+}

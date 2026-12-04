@@ -66,6 +66,7 @@ fn main() -> ExitCode {
         "scan" => cmd_scan(&args),
         "requests" => cmd_requests(&args),
         "store" => cmd_store(&args),
+        "track" => cmd_track(&args),
         "forget" => cmd_forget(&args),
         "sources" => cmd_sources(&args),
         "verify-sources" => cmd_verify(&args),
@@ -314,6 +315,33 @@ fn cmd_requests(args: &Args) -> Result<(), String> {
 
     print!("{}", report::render_requests(&requests, held_back, &report));
 
+    if args.get("store").is_some() {
+        let mut store = open_store(args)?;
+        let mut added = 0;
+        for r in &requests {
+            if store.track(fp_store::TrackedRequest {
+                id: r.filename().trim_end_matches(".txt").to_string(),
+                source_id: r.source_id.clone(),
+                kind: r.kind.slug().to_string(),
+                recipient: r.recipient.as_ref().map(|c| c.name.clone()),
+                locator: r.locator.clone(),
+                drafted: today.clone(),
+                sent: None,
+                due: None,
+                extended_due: None,
+                answered: None,
+                outcome: None,
+            }) {
+                added += 1;
+            }
+        }
+        store.save().map_err(|e| e.to_string())?;
+        eprintln!(
+            "fp: {added} new request(s) tracked in {}. Run `fp track` once you have sent one.",
+            store.path().display()
+        );
+    }
+
     if let Some(dir) = args.get("out-dir") {
         std::fs::create_dir_all(dir).map_err(|e| format!("{dir}: {e}"))?;
         for r in &requests {
@@ -384,6 +412,57 @@ fn cmd_store(args: &Args) -> Result<(), String> {
 
 /// Forgetting is explicit, never a sweep on open: deleting someone's own evidence
 /// silently would be invisible exactly when it mattered.
+/// The statutory clock. The tool never sends anything, so sending is a step the user
+/// records, and the status is computed from the dates rather than stored.
+fn cmd_track(args: &Args) -> Result<(), String> {
+    let mut store = open_store(args)?;
+    let on = args
+        .get("on")
+        .map(str::to_string)
+        .unwrap_or_else(fp_store::date::today);
+    let today = fp_store::date::today();
+
+    if let Some(id) = args.get("sent") {
+        let request = store
+            .request_mut(id)
+            .ok_or_else(|| format!("no tracked request {id:?}; run `fp track` for the list"))?;
+        request.mark_sent(&on)?;
+        let due = request.due.clone().unwrap_or_default();
+        store.save().map_err(|e| e.to_string())?;
+        println!("{id}: sent {on}, reply due {due}");
+        return Ok(());
+    }
+    if let Some(id) = args.get("answered") {
+        let outcome = args.get("outcome").map(str::to_string);
+        let request = store
+            .request_mut(id)
+            .ok_or_else(|| format!("no tracked request {id:?}; run `fp track` for the list"))?;
+        request.answered = Some(on.clone());
+        request.outcome = outcome;
+        store.save().map_err(|e| e.to_string())?;
+        println!("{id}: answered {on}");
+        return Ok(());
+    }
+
+    if let Some(path) = args.get("ics") {
+        let ics = report::ics(store.requests(), &today);
+        std::fs::write(path, &ics).map_err(|e| format!("{path}: {e}"))?;
+        let open = store
+            .requests()
+            .iter()
+            .filter(|r| r.due.is_some() && r.answered.is_none())
+            .count();
+        eprintln!(
+            "fp: {open} deadline(s) written to {path}. It names the controller and a request \
+             id, never you."
+        );
+        return Ok(());
+    }
+
+    print!("{}", report::render_tracked(store.requests(), &today));
+    Ok(())
+}
+
 fn cmd_forget(args: &Args) -> Result<(), String> {
     let mut store = open_store(args)?;
     let dropped = if args.has("all") {

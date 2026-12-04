@@ -17,6 +17,10 @@ Pending merge to `main`.
   keeps a run in an [age](https://age-encryption.org) document; `fp store` lists runs and
   `fp forget` drops one, all, or anything before a date. Records ruled out as somebody
   else stay counts. Nothing expires on its own.
+- **The statutory clock.** `fp requests --store` records each drafted request;
+  `fp track` shows drafted, waiting, overdue or answered, marks sending and answers with
+  a date and an outcome, and exports the open deadlines as an ICS file that names the
+  controller but never you.
 - Versioning itself: `CHANGELOG.md`, [docs/releasing.md](docs/releasing.md), and
   `fp --version`, with the scan report's header carrying the version because a report is
   evidence and should say what produced it.

@@ -16,6 +16,8 @@ use std::path::{Path, PathBuf};
 use age::secrecy::SecretString;
 use serde::{Deserialize, Serialize};
 
+pub mod date;
+
 /// Bumped when the stored shape changes incompatibly, so an old store is refused with a
 /// reason rather than deserialised into something half-right.
 pub const FORMAT: u32 = 1;
@@ -24,6 +26,83 @@ pub const FORMAT: u32 = 1;
 pub struct Contents {
     pub format: u32,
     pub runs: Vec<Run>,
+    /// Arrives with a default rather than a format bump, so a store written before
+    /// tracking existed still opens.
+    #[serde(default)]
+    pub requests: Vec<TrackedRequest>,
+}
+
+/// One drafted request and its statutory clock. The tool never sends anything, so
+/// sending is a step the user records.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct TrackedRequest {
+    /// The letter's filename stem, so the file on disk and the row here share a name.
+    pub id: String,
+    pub source_id: String,
+    pub kind: String,
+    #[serde(default)]
+    pub recipient: Option<String>,
+    #[serde(default)]
+    pub locator: Option<String>,
+    pub drafted: String,
+    #[serde(default)]
+    pub sent: Option<String>,
+    /// Art. 12(3): one month from sending.
+    #[serde(default)]
+    pub due: Option<String>,
+    /// Extensible by two further months, recorded beside the first rather than
+    /// replacing it, because the extension is only valid if the controller says so
+    /// inside the first month.
+    #[serde(default)]
+    pub extended_due: Option<String>,
+    #[serde(default)]
+    pub answered: Option<String>,
+    #[serde(default)]
+    pub outcome: Option<String>,
+}
+
+/// Computed from the dates on read, never stored: a stored status goes stale the moment
+/// the clock passes it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Status {
+    Drafted,
+    Waiting,
+    Overdue,
+    Answered,
+}
+
+impl Status {
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Drafted => "drafted",
+            Self::Waiting => "waiting",
+            Self::Overdue => "overdue",
+            Self::Answered => "answered",
+        }
+    }
+}
+
+impl TrackedRequest {
+    pub fn status(&self, today: &str) -> Status {
+        if self.answered.is_some() {
+            return Status::Answered;
+        }
+        match (&self.sent, &self.due) {
+            (Some(_), Some(due)) if due.as_str() < today => Status::Overdue,
+            (Some(_), _) => Status::Waiting,
+            _ => Status::Drafted,
+        }
+    }
+
+    /// Sets the sending date and both deadlines from it.
+    pub fn mark_sent(&mut self, on: &str) -> Result<(), String> {
+        let due = date::add_days(on, 30).ok_or_else(|| format!("not a date: {on}"))?;
+        let extended = date::add_days(on, 90).ok_or_else(|| format!("not a date: {on}"))?;
+        self.sent = Some(on.to_string());
+        self.due = Some(due);
+        self.extended_due = Some(extended);
+        Ok(())
+    }
 }
 
 /// One scan. The unit of comparison and the unit of forgetting.
@@ -137,7 +216,7 @@ impl Store {
                 passphrase,
                 contents: Contents {
                     format: FORMAT,
-                    runs: Vec::new(),
+                    ..Default::default()
                 },
             });
         }
@@ -175,6 +254,24 @@ impl Store {
 
     pub fn append(&mut self, run: Run) {
         self.contents.runs.push(run);
+    }
+
+    pub fn requests(&self) -> &[TrackedRequest] {
+        &self.contents.requests
+    }
+
+    /// Records a draft, or leaves an existing row alone: re-running `fp requests` must
+    /// not reset a clock the user has already started.
+    pub fn track(&mut self, request: TrackedRequest) -> bool {
+        if self.contents.requests.iter().any(|r| r.id == request.id) {
+            return false;
+        }
+        self.contents.requests.push(request);
+        true
+    }
+
+    pub fn request_mut(&mut self, id: &str) -> Option<&mut TrackedRequest> {
+        self.contents.requests.iter_mut().find(|r| r.id == id)
     }
 
     /// Returns how many runs went.

@@ -160,6 +160,13 @@ Lands as a new `fp-store` crate. Effort: large. It is the spine for E3, E5 and E
 
 ### E5. Deadline tracking and the ÚOOÚ complaint
 
+**Tracking done, complaint not.** `fp requests --store` records each draft, `fp track`
+computes drafted, waiting, overdue or answered from the dates, marks sending and
+answers, and exports an ICS carrying no identifier of the subject. What is left is the
+complaint generator itself: čl. 77 GDPR plus § 31 zákona č. 110/2019 Sb., assembled from
+the tracked request, its evidence row and the outcome the user recorded. That is a
+second letter kind in `fp-request`.
+
 datarequests.org's per-request proceeding and overdue widget, done locally: `fp track`
 over the store, the ICS export [online.md](online.md) already promises, and a complaint
 generator for čl. 77 GDPR plus § 31 zákona č. 110/2019 Sb.

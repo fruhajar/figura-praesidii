@@ -171,6 +171,27 @@ is a command you run.
 A passphrase in a file is only as good as the file. Keep it off the same disk as the
 store if you can, and nowhere near a repository.
 
+### The statutory clock
+
+A controller has one month to answer, extensible to three if it tells you so inside the
+first month. Drafting with a store records each request, and `fp track` is the clock:
+
+```sh
+fp requests --identity me.json --store ~/figprae/findings.age --passphrase-file ~/figprae/pass
+fp track --store ~/figprae/findings.age --passphrase-file ~/figprae/pass
+fp track ... --sent register-dump-test-1-pristup-cl15 --on 2026-01-05
+fp track ... --answered register-dump-test-1-pristup-cl15 --outcome "refused, cites 17(3)(b)"
+fp track ... --ics ~/deadlines.ics
+```
+
+Sending is a step you record, because the tool never sends anything itself. A request
+with no answer past its date reads as overdue, which is the point at which a complaint
+to ÚOOÚ under Article 77 becomes available.
+
+The calendar file names the controller, the request id and the due date, and nothing
+that identifies you: a calendar usually ends up on somebody else's server, and no server
+should hold your request state.
+
 ### The report is a dossier on you
 
 A finished report is the highest-value file on your disk: everything a stranger would

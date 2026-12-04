@@ -20,6 +20,9 @@ identity.json
 passphrase
 passphrase.txt
 
+# A deadline calendar says who you have written to and when. Same rule as the store.
+*.ics
+
 # Evidence manifests record what was looked up and when. Never commit one, here or
 # anywhere: it is a log of someone's own exposure.
 evidence.jsonl

@@ -139,6 +139,25 @@ person stay counts: invariant 3 means the store has no quarantine table to put t
 Retention is explicit. `fp forget --all`, `--run <id>` or `--before <date>`, never a
 sweep on open.
 
+### The statutory clock
+
+Drafting with a store records a `TrackedRequest` per letter, keyed by the letter's own
+filename stem so the file on disk and the row share a name. `fp track` lists them,
+marks one sent or answered, and exports an ICS calendar.
+
+Three properties worth keeping. Statuses are computed from dates on read rather than
+stored, because a stored status goes stale the moment the clock passes it and the only
+thing that makes a request overdue is a comparison anyone can repeat. Sending is always
+a user action: the tool drafts and never posts, so the clock cannot start by itself. And
+re-running `fp requests` does not reset a clock already started, because `track` leaves
+an existing row alone.
+
+The ICS carries a request id, a due date and the controller, and no identifier of the
+subject, because a calendar file usually ends up on a server somebody else runs. Events
+are all-day: a statutory deadline is a date with no time of day. Date arithmetic lives
+in `fp-store::date`, Hinnant's civil-date algorithms with cross-checked vectors, so the
+project still has no clock dependency.
+
 ### Evidence
 
 With a cache directory, the scan appends a row per body it reads to
