@@ -11,9 +11,17 @@ and most are pinned by a test; if you find yourself removing or weakening one, s
 ask instead.
 
 **1. Self-lookup only.** No adapter whose input is somebody else's identifier. No search
-by description. No "people this person knows". Enumeration adapters of the Holehe kind
+by description. No deriving "people this person knows". Enumeration adapters of the Holehe kind
 report which sites *any* address is registered on, so they stay out unless bound behind
 proof of control of the address.
+
+**1b. Corroborating surnames are the one exception, and it is a narrow one.** A user may
+record surnames they already know, to corroborate that a record found under their own
+name is theirs. Five conditions hold mechanically and are each covered by a test:
+opt-in, never a subject of a lookup, never stored in the clear (salted hash in the
+encrypted store only), never discriminating so never decisive on its own, and never
+printed or disclosed. See the amendment in [scope.md](scope.md). Weakening any of the
+five turns this back into the feature the project exists to refuse.
 
 **2. A namesake is never promoted.** `Verdict::Match` requires `MATCH_BITS` in total and
 `DISCRIMINATING_GATE` bits from fields that separate two people. A name and a town can

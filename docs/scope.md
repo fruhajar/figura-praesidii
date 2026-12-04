@@ -32,6 +32,36 @@ mandatory DPIA. *Clearview AI* is the settled precedent across the French, Itali
 Greek and Dutch authorities, where "the data was already public" lost every time and
 the Dutch DPA warned of personal liability for directors.
 
+**Amendment, 2026-12-04: corroborating surnames, under conditions.** Nothing above
+changes about *inferring* a graph: the tool still never derives who anyone knows, and
+never accepts a third party as a subject of a lookup. What it now permits is narrower
+and runs the other way. The user may record surnames they already know, which are used
+only to corroborate that a record found under their own name is theirs rather than a
+namesake's: a register entry listing two officers is likelier to be yours if the other
+is a name from your household.
+
+Five conditions make that different from the excluded feature, and all five are
+mechanical rather than promises:
+
+1. **Opt-in.** No connection is recorded unless the user records it, and no scan uses
+   them unless asked.
+2. **Never a subject.** A connection can corroborate a record found under the user's own
+   name. It can never cause a lookup, and it can never be searched for.
+3. **Never stored in the clear.** A recorded connection lives only in the encrypted
+   store, as a salted hash of the folded surname root. The name the user typed is not
+   written anywhere, and the tool cannot print it back.
+4. **Never decisive.** Corroboration adds weight that is not discriminating, so it can
+   raise a record to "possibly yours" but can never on its own make one "yours". The
+   namesake gate still needs a date of birth, an address with a house number, or an
+   exact identifier.
+5. **Never disclosed.** No connection, hashed or otherwise, appears in a report, a
+   letter, an exported calendar or anything sent to a controller.
+
+The honest limit: hashing a Czech surname is a speed bump, not a secret, because the
+dictionary is small enough to brute force. The protection that counts is the store's
+encryption; the hash exists so that a store opened for one purpose does not hand over a
+list of the user's family as a side effect.
+
 Inverting the direction fixes all of it at once. The data subject becomes the
 consenting user, and the hard articles turn from liability into the feature set.
 
