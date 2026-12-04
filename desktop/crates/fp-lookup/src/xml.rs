@@ -29,6 +29,11 @@ pub struct XmlPlan<'a> {
     /// Rendered from the subject's values, so a request can cite the register entry
     /// rather than a file path on the user's disk.
     pub locator_template: Option<&'a str>,
+    /// Asks whether a surname root is one the user recorded. The parser gets the
+    /// question, never the answers: no name, hash or salt reaches it, and a co-officer's
+    /// surname is read, tested and dropped inside the parse, exactly as the surname
+    /// block already reads and drops it.
+    pub corroborates: Option<&'a dyn Fn(&str) -> bool>,
 }
 
 pub struct Limits {
@@ -85,6 +90,10 @@ pub fn extract<R: BufRead>(
     let mut buf = Vec::new();
     let mut subject: HashMap<String, String> = HashMap::new();
     let mut record: Option<HashMap<String, String>> = None;
+    // Per subject: did any person in it carry a recorded surname? Set while parsing and
+    // cleared with the subject, so no name outlives the element it came from.
+    let mut subject_corroborated = false;
+    let mut pending: Vec<usize> = Vec::new();
     let mut current: Option<String> = None;
     // One element's text can arrive as several events, because the reader splits it at
     // every entity reference, and the dumps use one for each diacritic. Accumulate here
@@ -100,6 +109,8 @@ pub fn extract<R: BufRead>(
                 let name = local_name(e.local_name().as_ref());
                 if plan.subject_element == Some(name.as_str()) {
                     subject.clear();
+                    subject_corroborated = false;
+                    pending.clear();
                 }
                 if name == plan.record_element {
                     record = Some(HashMap::new());
@@ -145,14 +156,38 @@ pub fn extract<R: BufRead>(
                 if name == plan.record_element {
                     if let Some(values) = record.take() {
                         out.seen += 1;
+                        // Every person in the subject is tested, including the ones the
+                        // block is about to drop: that is the only place co-occurrence
+                        // exists, and only the verdict survives.
+                        if let (Some(ask), Some(published)) =
+                            (plan.corroborates, published_name(&values, plan))
+                        {
+                            if !block.accepts(&published)
+                                && text::tokens(&published)
+                                    .iter()
+                                    .any(|t| ask(&surname_root(t)))
+                            {
+                                subject_corroborated = true;
+                            }
+                        }
                         match finish(&values, &subject, plan, block) {
-                            Some(hit) => out.hits.push(hit),
+                            Some(hit) => {
+                                pending.push(out.hits.len());
+                                out.hits.push(hit);
+                            }
                             None => out.blocked += 1,
                         }
                     }
                 }
                 if plan.subject_element == Some(name.as_str()) {
+                    if subject_corroborated {
+                        for i in pending.drain(..) {
+                            out.hits[i].corroborated = true;
+                        }
+                    }
+                    pending.clear();
                     subject.clear();
+                    subject_corroborated = false;
                 }
             }
             Ok(_) => {}
@@ -177,6 +212,16 @@ fn named_entity(name: &str) -> Option<char> {
         "apos" => Some('\''),
         _ => None,
     }
+}
+
+/// The name as the source published it, before any blocking.
+fn published_name(values: &HashMap<String, String>, plan: &XmlPlan<'_>) -> Option<String> {
+    plan.record_fields
+        .iter()
+        .filter(|f| f.kind == "name")
+        .filter_map(|f| f.template.as_ref())
+        .map(|t| render_field(t, |k| values.get(k).cloned()))
+        .find(|rendered| !rendered.is_empty())
 }
 
 /// `None` means the person was dropped: either no name could be read, or the name is
@@ -229,7 +274,11 @@ fn finish(
         .map(|t| render(t, |k| subject.get(k).cloned()))
         .filter(|l| !l.is_empty() && !l.contains('{'));
 
-    Some(Hit { attrs, locator })
+    Some(Hit {
+        attrs,
+        locator,
+        corroborated: false,
+    })
 }
 
 fn local_name(raw: &[u8]) -> String {

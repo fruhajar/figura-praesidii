@@ -139,6 +139,31 @@ person stay counts: invariant 3 means the store has no quarantine table to put t
 Retention is explicit. `fp forget --all`, `--run <id>` or `--before <date>`, never a
 sweep on open.
 
+### Corroborating surnames
+
+Permitted by the scope amendment of 2026-12-04, built so the five conditions are
+mechanical rather than promised.
+
+`fp-store::connections` holds salted hashes of folded surname roots and nothing else.
+The salt is random per store, generated on first use, so a hash cannot be checked against
+a precomputed table and two stores cannot be compared for shared connections; forgetting
+drops the salt as well. The name the user typed is never written.
+
+The parser is handed a **predicate**, never the connections: `XmlPlan::corroborates` asks
+"is this root recorded" and the dump reader tests every person in a subject, including
+the ones the surname block is about to drop, because that is the only place
+co-occurrence exists. Only the verdict leaves the parse, as a boolean per record.
+
+The engine takes that boolean. `fp_correlate::link_corroborated` adds `Field::Connection`
+at four bits, which is **not discriminating**, so the namesake gate is untouched whatever
+the number is: the nine existing namesake tests pass unchanged. The evidence row carries
+`published: withheld`, because the name is the one value that must not reappear while the
+user still needs to see that corroboration happened.
+
+Baseline scope: register dumps only, where subjects group people structurally. Scraped
+pages and JSON responses would need a defensible answer to what "the same subject" means
+on a page whose shape is unverified.
+
 ### The statutory clock
 
 Drafting with a store records a `TrackedRequest` per letter, keyed by the letter's own

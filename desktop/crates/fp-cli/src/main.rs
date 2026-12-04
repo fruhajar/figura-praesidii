@@ -41,6 +41,8 @@ Options
                       first line is the store's passphrase. Not an argument and not an
                       environment variable, so it stays out of the process table
   --out-dir <dir>     requests only: write one letter per file into this directory
+  --connections       use the surnames you recorded to corroborate a record. Off
+                      unless asked, and never decisive on its own
   --include-possible  requests only: also draft letters for records that could still
                       be a namesake's. Read the evidence before sending any of them.
 
@@ -67,6 +69,7 @@ fn main() -> ExitCode {
         "requests" => cmd_requests(&args),
         "store" => cmd_store(&args),
         "track" => cmd_track(&args),
+        "connections" => cmd_connections(&args),
         "forget" => cmd_forget(&args),
         "sources" => cmd_sources(&args),
         "verify-sources" => cmd_verify(&args),
@@ -204,11 +207,21 @@ fn cmd_scan(args: &Args) -> Result<(), String> {
     let mut fetcher = fetcher(args)?;
     let today = today();
 
+    // Opt-in at both ends: a store alone is not enough, --connections is the ask.
+    let connections = if args.has("connections") {
+        Some(open_store(args)?)
+    } else {
+        None
+    };
+    let ask = connections
+        .as_ref()
+        .map(|s| move |root: &str| s.connections().contains_root(root));
     let opts = ScanOptions {
         locality: args.get("locality"),
         observed: &today,
         dumps: &dumps(args)?,
         evidence_dir: args.get("cache").map(Path::new),
+        corroborates: ask.as_ref().map(|f| f as &dyn Fn(&str) -> bool),
     };
     let report = scan(&id, &catalog, fetcher.as_mut(), &opts);
     let text = report::render(&report, &id, args.get("locality"), &today);
@@ -282,11 +295,21 @@ fn cmd_requests(args: &Args) -> Result<(), String> {
     let mut fetcher = fetcher(args)?;
     let today = today();
 
+    // Opt-in at both ends: a store alone is not enough, --connections is the ask.
+    let connections = if args.has("connections") {
+        Some(open_store(args)?)
+    } else {
+        None
+    };
+    let ask = connections
+        .as_ref()
+        .map(|s| move |root: &str| s.connections().contains_root(root));
     let opts = ScanOptions {
         locality: args.get("locality"),
         observed: &today,
         dumps: &dumps(args)?,
         evidence_dir: args.get("cache").map(Path::new),
+        corroborates: ask.as_ref().map(|f| f as &dyn Fn(&str) -> bool),
     };
     let report = scan(&id, &catalog, fetcher.as_mut(), &opts);
     let include_possible = args.has("include-possible");
@@ -412,6 +435,54 @@ fn cmd_store(args: &Args) -> Result<(), String> {
 
 /// Forgetting is explicit, never a sweep on open: deleting someone's own evidence
 /// silently would be invisible exactly when it mattered.
+/// Surnames the user records to corroborate their own records. Permitted by the scope
+/// amendment of 2026-12-04 under five conditions; this command carries two of them: the
+/// name is hashed on the way in and cannot be printed back.
+fn cmd_connections(args: &Args) -> Result<(), String> {
+    let mut store = open_store(args)?;
+
+    if let Some(name) = args.get("add") {
+        let root = fp_core::name::surname_root(&fp_core::text::fold(name));
+        if root.is_empty() {
+            return Err("that is not a surname".into());
+        }
+        let added = store.connections_mut().add_root(&root);
+        store.save().map_err(|e| e.to_string())?;
+        println!(
+            "{}: {} recorded. {} connection(s) in total.",
+            store.path().display(),
+            if added { "surname" } else { "already" },
+            store.connections().len()
+        );
+        println!(
+            "  Stored as a salted hash. It will corroborate a record of yours that holds\n               another person with that surname, and it will never be printed, sent or used\n               to look anyone up."
+        );
+        return Ok(());
+    }
+
+    if args.has("forget-all") {
+        let dropped = store.connections_mut().forget_all();
+        store.save().map_err(|e| e.to_string())?;
+        println!(
+            "{}: {dropped} connection(s) forgotten",
+            store.path().display()
+        );
+        return Ok(());
+    }
+
+    let n = store.connections().len();
+    if n == 0 {
+        println!("{}: none recorded", store.path().display());
+    } else {
+        println!(
+            "{}: {n} connection(s) recorded, as salted hashes.",
+            store.path().display()
+        );
+        println!("  They cannot be listed back: that is the point of storing them this way.");
+    }
+    Ok(())
+}
+
 /// The statutory clock. The tool never sends anything, so sending is a step the user
 /// records, and the status is computed from the dates rather than stored.
 fn cmd_track(args: &Args) -> Result<(), String> {

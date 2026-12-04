@@ -67,6 +67,7 @@ fn a_scan_records_the_bytes_each_finding_rests_on() {
         observed: "2026-12-04",
         dumps: &[],
         evidence_dir: Some(&d),
+        corroborates: None,
     };
     let report = scan(&me(), &catalog(), &mut fetcher, &opts);
 
@@ -98,6 +99,7 @@ fn a_dump_is_recorded_with_its_own_hash() {
         observed: "2026-12-04",
         dumps: &dumps,
         evidence_dir: Some(&d),
+        corroborates: None,
     };
     let report = scan(&me(), &Catalog::builtin(), &mut fetcher, &opts);
 
@@ -137,6 +139,7 @@ fn no_cache_directory_means_no_manifest() {
         observed: "2026-12-04",
         dumps: &[],
         evidence_dir: None,
+        corroborates: None,
     };
     let report = scan(&me(), &catalog(), &mut fetcher, &opts);
 
@@ -163,6 +166,7 @@ fn a_page_that_matches_nobody_is_still_recorded() {
         observed: "2026-12-04",
         dumps: &[],
         evidence_dir: Some(&d),
+        corroborates: None,
     };
     let report = scan(&me(), &catalog(), &mut fetcher, &opts);
 
@@ -187,6 +191,7 @@ fn two_runs_append_rather_than_overwrite() {
             observed: "2026-12-04",
             dumps: &[],
             evidence_dir: Some(&d),
+            corroborates: None,
         };
         scan(&me(), &catalog(), &mut fetcher, &opts);
         assert_eq!(rows(&d).len(), expected);

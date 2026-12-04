@@ -171,6 +171,32 @@ is a command you run.
 A passphrase in a file is only as good as the file. Keep it off the same disk as the
 store if you can, and nowhere near a repository.
 
+### Corroborating surnames, if you want them
+
+A register entry listing two officers is likelier to be yours if the other is a name from
+your household. You can record surnames you already know, and they will corroborate a
+record found under your own name:
+
+```sh
+fp connections --store ~/figprae/findings.age --passphrase-file ~/figprae/pass --add Novák
+fp scan --identity me.json --dump ~/dumps/ks-actual-praha-2026.xml \
+  --store ~/figprae/findings.age --passphrase-file ~/figprae/pass --connections
+```
+
+Five conditions hold mechanically, each with a test behind it. It is **opt-in** at both
+ends: nothing is recorded unless you record it, and no scan uses it without
+`--connections`. A connection can **never be looked up**: it corroborates your records
+and is never a subject. It is **never stored in the clear**, only as a salted hash of the
+folded surname root, and cannot be printed back. It is **never decisive**, because the
+weight is not discriminating, so it can raise a record to "possibly yours" and can never
+on its own make one "yours". And it is **never disclosed**: no report, letter or calendar
+carries it.
+
+The honest limit: a Czech surname has too little entropy for a hash to hide it from
+anyone willing to run a dictionary. The protection that counts is the store's encryption.
+The hash is there so that a store opened for one purpose does not hand over a list of
+your family as a side effect.
+
 ### The statutory clock
 
 A controller has one month to answer, extensible to three if it tells you so inside the

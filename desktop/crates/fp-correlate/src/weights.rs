@@ -14,6 +14,9 @@ use fp_core::Rarity;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Field {
     Name,
+    /// A second person in the same record whose surname the user recorded. Permitted by
+    /// the scope amendment of 2026-12-04 and deliberately not discriminating.
+    Connection,
     BirthDate,
     Address,
     Email,
@@ -41,6 +44,7 @@ impl Field {
             Self::Email => "e-mail",
             Self::Phone => "phone",
             Self::Ico => "IČO",
+            Self::Connection => "connection",
         }
     }
 }
@@ -100,6 +104,12 @@ pub fn bits(field: Field, level: Level, rarity: Rarity) -> f64 {
 
         (F::Phone, L::Exact) => 18.0,
         (F::Phone, _) => 0.0,
+
+        // A factor of sixteen: enough to lift a name-and-town record to "possibly
+        // yours", far too little to approach the twenty-bit match threshold, and never
+        // discriminating, so the namesake gate is untouched whatever this number is.
+        (F::Connection, L::Exact) => 4.0,
+        (F::Connection, _) => 0.0,
 
         (F::Ico, L::Exact) => 21.0,
         // A company the user has no part in says nothing about the person.

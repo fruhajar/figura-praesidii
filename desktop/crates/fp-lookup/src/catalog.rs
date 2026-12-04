@@ -24,6 +24,9 @@ pub struct DumpOutcome {
     pub seen: usize,
     pub blocked: usize,
     pub truncated: bool,
+    /// Record ids whose subject held a person carrying a surname the user recorded.
+    /// Ids, never names.
+    pub corroborated: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -338,6 +341,18 @@ impl SourceEntry {
         observed: &str,
         block: &xml::Block,
     ) -> Result<DumpOutcome, String> {
+        self.dump_records_with(path, observed, block, None)
+    }
+
+    /// As `dump_records`, with a predicate asking whether a surname root is one the
+    /// user recorded. Opt-in: `None` means corroboration is off, which is the default.
+    pub fn dump_records_with(
+        &self,
+        path: &Path,
+        observed: &str,
+        block: &xml::Block,
+        corroborates: Option<&dyn Fn(&str) -> bool>,
+    ) -> Result<DumpOutcome, String> {
         let spec = self.dump.as_ref().ok_or("source has no dump spec")?;
         let record_element = self
             .extract
@@ -352,23 +367,30 @@ impl SourceEntry {
             record_fields: &self.extract.fields,
             subject_fields: &self.extract.page_fields,
             locator_template: self.extract.locator_template.as_deref(),
+            corroborates,
         };
         let limits = xml::Limits {
             max_bytes: spec.max_bytes,
             max_records: spec.max_records,
         };
         let extracted = xml::extract(BufReader::new(file), &plan, &limits, block)?;
+        let mut corroborated = Vec::new();
 
         let records = extracted
             .hits
             .into_iter()
             .enumerate()
-            .map(|(i, hit)| Record {
-                id: format!("{}-{}", self.id, i + 1),
-                source: self.id.clone(),
-                locator: hit.locator.or_else(|| Some(path.display().to_string())),
-                observed: Some(observed.to_string()),
-                attrs: hit.attrs,
+            .map(|(i, hit)| {
+                if hit.corroborated {
+                    corroborated.push(format!("{}-{}", self.id, i + 1));
+                }
+                Record {
+                    id: format!("{}-{}", self.id, i + 1),
+                    source: self.id.clone(),
+                    locator: hit.locator.or_else(|| Some(path.display().to_string())),
+                    observed: Some(observed.to_string()),
+                    attrs: hit.attrs,
+                }
             })
             .collect();
 
@@ -377,6 +399,7 @@ impl SourceEntry {
             seen: extracted.seen,
             blocked: extracted.blocked,
             truncated: extracted.truncated,
+            corroborated,
         })
     }
 

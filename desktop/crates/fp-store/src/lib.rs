@@ -16,6 +16,7 @@ use std::path::{Path, PathBuf};
 use age::secrecy::SecretString;
 use serde::{Deserialize, Serialize};
 
+pub mod connections;
 pub mod date;
 
 /// Bumped when the stored shape changes incompatibly, so an old store is refused with a
@@ -30,6 +31,9 @@ pub struct Contents {
     /// tracking existed still opens.
     #[serde(default)]
     pub requests: Vec<TrackedRequest>,
+    /// Surnames the user recorded, as salted hashes. Never names.
+    #[serde(default)]
+    pub connections: connections::Connections,
 }
 
 /// One drafted request and its statutory clock. The tool never sends anything, so
@@ -268,6 +272,14 @@ impl Store {
         }
         self.contents.requests.push(request);
         true
+    }
+
+    pub fn connections(&self) -> &connections::Connections {
+        &self.contents.connections
+    }
+
+    pub fn connections_mut(&mut self) -> &mut connections::Connections {
+        &mut self.contents.connections
     }
 
     pub fn request_mut(&mut self, id: &str) -> Option<&mut TrackedRequest> {

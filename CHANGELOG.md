@@ -17,6 +17,11 @@ Pending merge to `main`.
   keeps a run in an [age](https://age-encryption.org) document; `fp store` lists runs and
   `fp forget` drops one, all, or anything before a date. Records ruled out as somebody
   else stay counts. Nothing expires on its own.
+- **Corroborating surnames**, under the scope amendment of 2026-12-04.
+  `fp connections --add <surname>` records a salted hash in the encrypted store;
+  `fp scan --connections` lets it corroborate a record found under your own name. Opt-in,
+  never a lookup subject, never stored in the clear, never discriminating so never
+  decisive, never disclosed. Register dumps only for now.
 - **The statutory clock.** `fp requests --store` records each drafted request;
   `fp track` shows drafted, waiting, overdue or answered, marks sending and answers with
   a date and an outcome, and exports the open deadlines as an ICS file that names the

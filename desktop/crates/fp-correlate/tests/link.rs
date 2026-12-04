@@ -140,3 +140,57 @@ fn only_the_strongest_value_per_field_counts() {
         1
     );
 }
+
+/// The scope amendment of 2026-12-04 permits corroborating surnames under five
+/// conditions. Two of them are the engine's to keep: never decisive, and never named.
+#[test]
+fn corroboration_adds_weight_but_cannot_clear_the_namesake_gate() {
+    let name_and_town = record(
+        r#"[{"kind":"name","value":"Jana Dvořáková"},
+            {"kind":"address","value":"Praha"}]"#,
+    );
+    let plain = link(&me(), &name_and_town, SourceKind::PublicRegister);
+    let with =
+        fp_correlate::link_corroborated(&me(), &name_and_town, SourceKind::PublicRegister, true);
+
+    assert!(with.bits > plain.bits, "corroboration added nothing");
+    // The gate is what makes a record yours, and corroboration is not part of it.
+    assert_eq!(with.discriminating_bits, plain.discriminating_bits);
+    assert_eq!(with.verdict, Verdict::Possible);
+    assert_eq!(plain.verdict, Verdict::Possible);
+}
+
+#[test]
+fn corroboration_cannot_promote_anything_on_its_own() {
+    // A record with nothing but a surname: corroborated, it must still not be "yours".
+    let bare = record(r#"[{"kind":"name","value":"Dvořáková"}]"#);
+    let with = fp_correlate::link_corroborated(&me(), &bare, SourceKind::CommercialMirror, true);
+    assert_ne!(with.verdict, Verdict::Match, "{with:#?}");
+    assert_eq!(with.discriminating_bits, 0.0);
+}
+
+/// Never disclosed: the row says a surname matched and carries no value.
+#[test]
+fn the_corroboration_row_names_nothing() {
+    let full = record(
+        r#"[{"kind":"name","value":"Jana Dvořáková"},
+            {"kind":"birth_date","value":"14.3.1981"},
+            {"kind":"address","value":"Nuselská 123/45, Praha 4, 140 00"}]"#,
+    );
+    let with = fp_correlate::link_corroborated(&me(), &full, SourceKind::PublicRegister, true);
+    let row = with
+        .evidence
+        .iter()
+        .find(|e| e.field == Field::Connection)
+        .expect("a connection row");
+    assert_eq!(row.published, "withheld");
+    assert!(!row.claimed.contains("Nov"), "{row:?}");
+    assert_eq!(row.bits, 4.0);
+}
+
+#[test]
+fn an_uncorroborated_linkage_has_no_connection_row() {
+    let full = record(r#"[{"kind":"name","value":"Jana Dvořáková"}]"#);
+    let plain = link(&me(), &full, SourceKind::PublicRegister);
+    assert!(!plain.evidence.iter().any(|e| e.field == Field::Connection));
+}

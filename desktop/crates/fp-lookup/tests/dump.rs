@@ -141,6 +141,7 @@ fn scanning_a_dump_finds_me_and_excludes_the_namesake() {
         observed: "2026-11-26",
         dumps: &dumps,
         evidence_dir: None,
+        corroborates: None,
     };
 
     let report = scan(&id, &catalog, &mut fetcher, &opts);
@@ -168,6 +169,7 @@ fn without_a_dump_the_source_says_where_to_get_one() {
         observed: "2026-11-26",
         dumps: &[],
         evidence_dir: None,
+        corroborates: None,
     };
 
     let report = scan(&id, &catalog, &mut fetcher, &opts);

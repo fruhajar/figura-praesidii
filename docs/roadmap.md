@@ -212,6 +212,35 @@ No external assets, nothing fetched when the file is opened.
 Explicitly not a hosted dashboard, and not synced, per the dossier warning in the
 README. Effort: small.
 
+### E9. Wider self-OSINT, with free sources only
+
+Researched 2026-12-04 before committing to anything paid, and the answer is that a paid
+tier is not needed for a baseline.
+
+- **XposedOrNot** has a keyless GET for email breach checks and an open-source API, which
+  replaces HIBP for the free path. It returns breach names rather than per-breach detail,
+  and it means sending the address to a third party, so it has to be opt-in and said out
+  loud.
+- **Pwned Passwords** stays free and keyless with k-anonymity, so a password check never
+  sends the password.
+- **Hudson Rock's Cavalier** endpoints cover infostealer exposure and are described as
+  keyless, though sources disagree on how fully free they are. Worth probing, not worth
+  depending on.
+- **HIBP's paid API** (roughly $4.39 to $5.29 a month) stays an optional extra for
+  someone who wants per-breach detail. Not the baseline, and not a dependency.
+- **BADBOOL**, the Big Ass Data Broker Opt-Out List, is the obvious fuel for broker
+  entries, but it is Markdown rather than structured, US-centric, and its licence is not
+  stated in the repository listing. Check the licence before importing anything.
+- **Exposure-Check-OSINT** (Apache-2.0, keyless, self-hosted) is the closest existing
+  comparable to where this project is heading, and worth reading before building the
+  same thing differently.
+
+The order that makes sense: `fp add` first, a paste-what-you-found ingestion path, since
+it covers search results, broker profiles and anything else with no adapter at all and
+turns each into a correlated finding with a route and a tracked request. Then the keyless
+breach lookups. Enumeration of the Holehe kind stays out under invariant 1 unless bound
+to proof of control of the address.
+
 ## Non-goals, reaffirmed
 
 The commercial landscape does not change the answers already in [scope.md](scope.md).

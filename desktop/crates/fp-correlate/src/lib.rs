@@ -59,6 +59,18 @@ impl Verdict {
 }
 
 pub fn link(id: &Identity, record: &Record, kind: SourceKind) -> Linkage {
+    link_corroborated(id, record, kind, false)
+}
+
+/// As `link`, plus one bit of context the caller worked out: a record carrying a second
+/// person whose surname the user recorded. The engine never sees the name, the hash or
+/// the salt, which is why this is a boolean.
+pub fn link_corroborated(
+    id: &Identity,
+    record: &Record,
+    kind: SourceKind,
+    corroborated: bool,
+) -> Linkage {
     let fidelity = kind.name_fidelity();
     let mut evidence = Vec::new();
 
@@ -127,6 +139,18 @@ pub fn link(id: &Identity, record: &Record, kind: SourceKind) -> Linkage {
             .then(b.bits.total_cmp(&a.bits))
     });
     evidence.dedup_by(|a, b| a.field == b.field);
+
+    if corroborated {
+        evidence.push(FieldEvidence {
+            field: Field::Connection,
+            level: Level::Exact,
+            bits: bits(Field::Connection, Level::Exact, id.name_rarity),
+            claimed: "a surname you recorded".into(),
+            // The one value that must never reappear, so there is none.
+            published: "withheld".into(),
+            note: Some("corroborated: another person in this record carries it".into()),
+        });
+    }
 
     let veto = evidence
         .iter()

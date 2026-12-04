@@ -78,7 +78,11 @@ pub fn extract(body: &str, plan: &JsonPlan<'_>) -> Result<Vec<Hit>, String> {
             .map(|t| render(t, |path| lookup(record, path)))
             .filter(|l| !l.is_empty() && !l.contains('{'));
 
-        hits.push(Hit { attrs, locator });
+        hits.push(Hit {
+            attrs,
+            locator,
+            corroborated: false,
+        });
     }
     Ok(hits)
 }

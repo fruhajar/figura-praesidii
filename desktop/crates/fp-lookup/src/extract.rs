@@ -12,6 +12,9 @@ use fp_core::Attribute;
 pub struct Hit {
     pub attrs: Vec<Attribute>,
     pub locator: Option<String>,
+    /// Another person in the same subject carried a surname the user recorded. A
+    /// boolean, because nothing about who it was may travel further.
+    pub corroborated: bool,
 }
 
 /// A field value: placeholders substituted, then tidied, because a missing part should

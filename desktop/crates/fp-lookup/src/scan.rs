@@ -5,7 +5,7 @@ use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
 use fp_core::{Identity, Protection, Record, Source, name::surname_root, protection_for};
-use fp_correlate::{Linkage, Verdict, link};
+use fp_correlate::{Linkage, Verdict};
 
 use crate::catalog::{Catalog, SourceEntry};
 use crate::evidence::{self, Evidence};
@@ -58,6 +58,9 @@ pub struct ScanOptions<'a> {
     /// Where to append the evidence manifest. Only ever the cache directory, because
     /// that is the one place the user asked for writing.
     pub evidence_dir: Option<&'a Path>,
+    /// Asks whether a surname root is one the user recorded. `None` is the default and
+    /// means corroboration is off: it is opt-in at both ends.
+    pub corroborates: Option<&'a dyn Fn(&str) -> bool>,
 }
 
 pub fn scan(
@@ -75,14 +78,7 @@ pub fn scan(
             report.unverified.push(entry.id.clone());
         }
         if entry.dump.is_some() {
-            read_dumps(
-                entry,
-                opts.dumps,
-                observed,
-                id,
-                &mut report,
-                opts.evidence_dir,
-            );
+            read_dumps(entry, opts, observed, id, &mut report);
             continue;
         }
         // One URL per source, however many names produced it: an IČO lookup is the
@@ -136,12 +132,13 @@ pub fn scan(
 /// downloads once, which is also why there is no rate limit to respect here.
 fn read_dumps(
     entry: &SourceEntry,
-    dumps: &[PathBuf],
+    opts: &ScanOptions<'_>,
     observed: &str,
     id: &Identity,
     report: &mut Report,
-    evidence_dir: Option<&Path>,
 ) {
+    let dumps = opts.dumps;
+    let evidence_dir = opts.evidence_dir;
     if dumps.is_empty() {
         let hint = entry.dump_hint().unwrap_or_default();
         report.skipped.push(format!(
@@ -168,7 +165,7 @@ fn read_dumps(
 
     for path in dumps {
         let evidence = record_dump(evidence_dir, Path::new(path), observed, report);
-        match entry.dump_records(Path::new(path), observed, &block) {
+        match entry.dump_records_with(Path::new(path), observed, &block, opts.corroborates) {
             Ok(outcome) => {
                 report.dump_seen += outcome.seen;
                 report.dump_blocked += outcome.blocked;
@@ -177,8 +174,10 @@ fn read_dumps(
                         .truncated
                         .push(format!("{}: {}", entry.id, path.display()));
                 }
+                let corroborated = outcome.corroborated.clone();
                 for r in outcome.records {
-                    judge(entry, r, id, report, evidence.clone());
+                    let is_corroborated = corroborated.contains(&r.id);
+                    judge_with(entry, r, id, report, evidence.clone(), is_corroborated);
                 }
             }
             Err(e) => report.errors.push((entry.id.clone(), e)),
@@ -284,7 +283,18 @@ fn judge(
     report: &mut Report,
     evidence: Option<Evidence>,
 ) {
-    let linkage = link(id, &record, entry.kind);
+    judge_with(entry, record, id, report, evidence, false);
+}
+
+fn judge_with(
+    entry: &SourceEntry,
+    record: Record,
+    id: &Identity,
+    report: &mut Report,
+    evidence: Option<Evidence>,
+    corroborated: bool,
+) {
+    let linkage = fp_correlate::link_corroborated(id, &record, entry.kind, corroborated);
     match linkage.verdict {
         Verdict::Excluded => report.excluded += 1,
         Verdict::Unrelated => report.dismissed += 1,
